@@ -1,0 +1,22 @@
+# Compilation
+build/
+build-*/
+out/
+
+# Livraison windeployqt (non versionnée)
+dist/
+
+# Qt Creator / éditeurs
+*.user
+*.user.*
+.qtcreator/
+.vscode/
+.idea/
+
+# Base de données locale du serveur
+*.db
+*.sqlite
+
+# Divers
+*.log
+~$*

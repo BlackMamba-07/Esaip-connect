@@ -1,0 +1,8 @@
+# Crée un exécutable Qt Test et l'enregistre dans CTest.
+function(esaip_add_test name)
+    qt_add_executable(${name} ${name}.cpp)
+    target_link_libraries(${name} PRIVATE esaip_common Qt6::Test ${ARGN})
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+esaip_add_test(tst_protocol)

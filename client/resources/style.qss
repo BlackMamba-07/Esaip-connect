@@ -1,0 +1,12 @@
+/*
+ * ESAIP Connect - thème sombre
+ * Principale  #3978bb : boutons, bulles envoyées, sélection
+ * Secondaire  #81a4d0 : survol, noms, heures, icônes
+ * Tertiaire   #010101 : fond
+ * Texte       #ffffff ; panneaux et bulles reçues #1e1e1e
+ */
+
+QWidget {
+    background-color: #010101;
+    color: #ffffff;
+}

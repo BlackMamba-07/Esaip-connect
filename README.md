@@ -1,0 +1,61 @@
+# ESAIP Connect
+
+Messagerie instantanée client/serveur en C++17 / Qt 6 (projet d'école ESAIP).
+
+- `esaip-server` : serveur console (TCP, port 5050 par défaut, base SQLite).
+- `esaip-client` : application graphique (Qt Widgets).
+
+> ⚠️ **Limite de sécurité** : sans TLS (extension F9), tous les échanges,
+> **mots de passe compris**, circulent en clair sur le réseau.
+> Utilisez uniquement des comptes fictifs sur un réseau de test.
+
+## Prérequis
+
+- Windows 10/11
+- Qt 6.8 (kit **MinGW 64-bit**) avec les outils MinGW 13.1, CMake et Ninja
+  (installables via le Qt Online Installer, rubrique *Developer and Designer Tools*).
+
+Les commandes ci-dessous supposent une installation dans `C:\Qt`.
+
+## Compilation
+
+### Avec Qt Creator
+Ouvrir `CMakeLists.txt`, choisir le kit *Desktop Qt 6.8.3 MinGW 64-bit*, puis *Compiler*.
+
+### En ligne de commande (PowerShell)
+```powershell
+$env:PATH = "C:\Qt\Tools\mingw1310_64\bin;C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;C:\Qt\6.8.3\mingw_64\bin;$env:PATH"
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/mingw_64 -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+## Lancement
+
+Avec le `PATH` ci-dessus (pour trouver les DLL Qt). Les exécutables sont
+regroupés à la racine de `build/` :
+```powershell
+.\build\esaip-server.exe
+.\build\esaip-client.exe
+```
+
+## Arborescence
+
+| Dossier | Contenu |
+|---|---|
+| `common/` | Bibliothèque statique partagée : protocole, découpage des lignes, validation |
+| `server/` | Serveur TCP, base SQLite, authentification, contacts, salons |
+| `client/` | Interface graphique et client réseau |
+| `tests/` | Tests unitaires et d'intégration (Qt Test) |
+| `docs/` | Spécification UML et guide d'installation |
+
+## État d'avancement
+
+- [x] Phase 0 : squelette CMake, 3 cibles
+- [ ] Phase 1 : protocole, LineBuffer, validation
+- [ ] Phase 2 : serveur, base, inscription / connexion
+- [ ] Phase 3 : écran de connexion
+- [ ] Phase 4 : fenêtre principale, contacts, statuts
+- [ ] Phase 5 : messages privés
+- [ ] Phase 6 : salons
+- [ ] Phase 7 : robustesse, style final, livraison
