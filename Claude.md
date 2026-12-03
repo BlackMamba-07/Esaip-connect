@@ -141,16 +141,7 @@ CREATE TABLE IF NOT EXISTS contacts (
 Activer `PRAGMA foreign_keys = ON`. Requêtes préparées uniquement. PBKDF2-SHA256, sel aléatoire de 16 octets, 100 000 itérations, clé de 32 octets. Ne jamais journaliser un mot de passe.
 
 ## 10. Interface
-Thème sombre violet. Couleurs :
-| Usage | Hex |
-|---|---|
-| Fond de la fenêtre | `#17102B` |
-| Panneaux, menu latéral, bulles reçues | `#32235D` |
-| Bordures, séparateurs, survol des listes | `#4A3670` |
-| Bouton principal, sélection, bulles envoyées, noms | `#B79CF5` |
-| Texte sur fond sombre | `#F2EDFB` |
-
-Règles dérivées : texte posé sur `#B79CF5` en `#17102B` (le clair y est illisible) ; survol des boutons `#CBB7F8` (teinte claire de la principale). Tout le style est dans `style.qss`.
+Thème sombre. Couleurs : principale `#3978bb` (boutons, bulles envoyées, sélection), secondaire `#81a4d0` (survol, noms, heures, icônes), tertiaire `#010101` (fond). Compléments : texte `#ffffff`, panneaux et bulles reçues `#1e1e1e`. Tout le style est dans `style.qss`.
 
 - **Connexion / inscription** : nom « ESAIP Connect », adresse du serveur (défaut 127.0.0.1), port, pseudo, mot de passe, boutons « Se connecter » et « Créer un compte », zone d'erreur.
 - **Fenêtre principale** (QSplitter) :
