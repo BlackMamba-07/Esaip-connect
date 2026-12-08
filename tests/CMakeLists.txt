@@ -6,3 +6,5 @@ function(esaip_add_test name)
 endfunction()
 
 esaip_add_test(tst_protocol)
+esaip_add_test(tst_linebuffer)
+esaip_add_test(tst_validation)

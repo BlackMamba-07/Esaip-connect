@@ -52,7 +52,7 @@ regroupés à la racine de `build/` :
 ## État d'avancement
 
 - [x] Phase 0 : squelette CMake, 3 cibles
-- [ ] Phase 1 : protocole, LineBuffer, validation
+- [x] Phase 1 : protocole, LineBuffer, validation
 - [ ] Phase 2 : serveur, base, inscription / connexion
 - [ ] Phase 3 : écran de connexion
 - [ ] Phase 4 : fenêtre principale, contacts, statuts
