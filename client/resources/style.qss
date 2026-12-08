@@ -5,7 +5,7 @@
  * Tertiaire   #010101 : fond
  * Texte       #ffffff ; panneaux et bulles reçues #1e1e1e
  * Hors charte : rouge #ff6b6b réservé aux messages d'erreur,
- *               vert #4caf50 / gris #6b6b6b pour la pastille de statut,
+ *               vert #4caf50 / gris #6b6b6b (#b0b0b0 sur sélection) pour la pastille de statut,
  *               gris neutres pour les bordures et l'état désactivé.
  */
 
@@ -173,6 +173,12 @@ QListWidget::item:selected {
     font-size: 9pt;
 }
 
+/* Ligne sélectionnée (fond #3978bb) : #81a4d0 se lirait mal, texte
+   secondaire en blanc atténué, comme l'heure des bulles envoyées. */
+#contactRow[selected="true"] QLabel#statusText {
+    color: rgba(255, 255, 255, 190);
+}
+
 #profileBar {
     border-top: 1px solid #333333;
 }
@@ -181,14 +187,15 @@ QListWidget::item:selected {
     font-weight: bold;
 }
 
-QPushButton#logoutButton {
+/* Boutons secondaires : contour seulement. */
+QPushButton#logoutButton, QPushButton#leaveRoomButton {
     background-color: transparent;
     border: 1px solid #81a4d0;
     color: #81a4d0;
     padding: 6px 10px;
 }
 
-QPushButton#logoutButton:hover {
+QPushButton#logoutButton:hover, QPushButton#leaveRoomButton:hover {
     background-color: #81a4d0;
     color: #010101;
 }
@@ -281,6 +288,32 @@ QFrame#bubble[outgoing="true"] {
     background-color: #010101;
 }
 
+/* ---------- Barres de défilement (sinon claires, style Windows) ---------- */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background: #444444;
+    border-radius: 3px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #81a4d0;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: none;
+}
+
 /* ---------- Éléments colorés posés dans des zones transparentes ----------
  * Placés en dernier et préfixés par QLabel : ils doivent l'emporter sur les
  * règles « QLabel transparent » des zones qui les contiennent
@@ -304,7 +337,13 @@ QLabel#statusDot {
     background-color: #6b6b6b;
 }
 
-QLabel#statusDot[online="true"] {
+/* Sur une ligne sélectionnée (bleu), le gris hors ligne est éclairci. */
+#contactRow[selected="true"] QLabel#statusDot {
+    background-color: #b0b0b0;
+}
+
+QLabel#statusDot[online="true"],
+#contactRow[selected="true"] QLabel#statusDot[online="true"] {
     background-color: #4caf50;
 }
 

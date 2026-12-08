@@ -46,8 +46,35 @@ Options du serveur (`.\build\esaip-server.exe --help`) :
 | `-p`, `--port` | port d'écoute | 5050 |
 | `-d`, `--db` | fichier SQLite | `esaip.db` à côté de l'exécutable |
 
-Le serveur affiche son journal (connexions, comptes créés) dans la console.
-Lancé depuis Git Bash, définir d'abord `QT_FORCE_STDERR_LOGGING=1` pour voir ce journal.
+Le serveur affiche son journal (connexions, comptes créés) dans la console ;
+Ctrl+C l'arrête proprement. Lancé depuis Git Bash, définir d'abord
+`QT_FORCE_STDERR_LOGGING=1` pour voir ce journal.
+
+## Utilisation
+
+- Créer un compte puis se connecter depuis l'écran d'accueil.
+- Rechercher un utilisateur, l'ajouter aux contacts : son statut (en ligne / hors ligne)
+  se met à jour en temps réel.
+- Cliquer sur un contact pour discuter ; bouton « Rejoindre un salon » pour les salons.
+- Commandes dans le champ de saisie : `/msg pseudo texte`, `/join salon`, `/quit`, `/help`.
+
+## Livraison (PC sans Qt)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1
+```
+Produit `dist/` (non versionné) : exécutables Release, DLL Qt et MinGW (windeployqt),
+guide d'installation et fiche de démonstration. Copier le dossier entier sur le PC cible.
+
+## Documentation
+
+- [docs/guide_installation.md](docs/guide_installation.md) : installation depuis `dist/`,
+  pare-feu, connexion entre plusieurs PC, dépannage.
+- [docs/fiche_demonstration.md](docs/fiche_demonstration.md) : démonstration pas à pas
+  couvrant tous les critères de recette.
+
+Autres limites : historique des messages et salons en mémoire seulement (perdus à la
+déconnexion / quand le salon se vide) ; extensions F8 (historique) et F9 (TLS) non réalisées.
 
 > Limite connue : la vérification d'un mot de passe (PBKDF2, 100 000 itérations)
 > occupe le serveur environ 0,3 s. C'est voulu (cela ralentit un attaquant), mais
@@ -62,7 +89,8 @@ Lancé depuis Git Bash, définir d'abord `QT_FORCE_STDERR_LOGGING=1` pour voir c
 | `server/` | Serveur TCP, base SQLite, authentification, contacts, salons |
 | `client/` | Interface graphique et client réseau |
 | `tests/` | Tests unitaires et d'intégration (Qt Test) |
-| `docs/` | Spécification UML et guide d'installation |
+| `docs/` | Spécification UML, guide d'installation, fiche de démonstration |
+| `deploy.ps1` | Script de livraison (compilation Release + windeployqt → `dist/`) |
 
 ## État d'avancement
 
@@ -73,4 +101,4 @@ Lancé depuis Git Bash, définir d'abord `QT_FORCE_STDERR_LOGGING=1` pour voir c
 - [x] Phase 4 : fenêtre principale, contacts, statuts
 - [x] Phase 5 : messages privés
 - [x] Phase 6 : salons
-- [ ] Phase 7 : robustesse, style final, livraison
+- [x] Phase 7 : robustesse, style final, livraison

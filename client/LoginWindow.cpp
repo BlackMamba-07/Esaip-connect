@@ -58,6 +58,12 @@ LoginWindow::LoginWindow(NetworkClient *client, QWidget *parent)
     m_passwordEdit->setPlaceholderText(QStringLiteral("8 caractères minimum"));
     m_messageLabel->setTextFormat(Qt::PlainText); // un texte venu du réseau n'est jamais du HTML
     m_messageLabel->setWordWrap(true);
+    // Place réservée pour deux lignes : un message long ne doit ni écraser
+    // les champs (calcul de hauteur imparfait des QLabel à retour à la ligne)
+    // ni faire sauter la carte quand il apparaît.
+    m_messageLabel->ensurePolished();
+    m_messageLabel->setMinimumHeight(2 * m_messageLabel->fontMetrics().lineSpacing() + 4);
+    m_messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
     auto *title = new QLabel(applicationName());
     title->setObjectName("appTitle");
@@ -97,9 +103,15 @@ LoginWindow::LoginWindow(NetworkClient *client, QWidget *parent)
     cardLayout->addWidget(m_messageLabel);
 
     // La carte reste centrée quelle que soit la taille de la fenêtre.
+    // Centrage par ressorts plutôt que par Qt::AlignHCenter : avec un
+    // alignement, Qt ne recalcule pas la hauteur du message selon la largeur.
+    auto *centerRow = new QHBoxLayout;
+    centerRow->addStretch();
+    centerRow->addWidget(card);
+    centerRow->addStretch();
     auto *outer = new QVBoxLayout(this);
     outer->addStretch();
-    outer->addWidget(card, 0, Qt::AlignHCenter);
+    outer->addLayout(centerRow);
     outer->addStretch();
 
     connect(m_loginButton, &QPushButton::clicked, this, &LoginWindow::onLoginClicked);

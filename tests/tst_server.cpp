@@ -2,6 +2,7 @@
 
 #include <QElapsedTimer>
 #include <QLoggingCategory>
+#include <QSet>
 #include <QTcpSocket>
 
 #include <memory>
@@ -604,6 +605,67 @@ private slots:
         QCOMPARE(alice->receive(), errorReply(Type::RoomMsg, ErrorCode::InvalidMessage));
         alice->sendRaw(R"({"type":"room_msg","room":"reseau"})" "\n");
         QCOMPARE(alice->receive(), errorReply(Type::RoomMsg, ErrorCode::BadFormat));
+    }
+
+    // Phase 7 : entrées malformées de toutes sortes, avant et après connexion.
+    // Le serveur répond par une erreur, ne plante pas et la session reste utilisable.
+    void malformedInputsNeverCrash()
+    {
+        const QList<QByteArray> garbage = {
+            "pas du json", "{", "}", "[]", "[1,2]", "42", "\"texte\"", "null", "true",
+            "{}", R"({"type":42})", R"({"type":null})", R"({"type":""})", R"({"type":"inconnu"})",
+            R"({"type":["login"]})", R"({"type":{"a":1}})",
+            R"({"type":"register","pseudo":null,"password":"motdepasse"})",
+            R"({"type":"login","pseudo":"alice","password":12345678})",
+            R"({"type":"search"})", R"({"type":"search","query":["bo"]})",
+            R"({"type":"add_contact","pseudo":{}})",
+            R"({"type":"private_msg","to":42,"text":"x"})",
+            R"({"type":"private_msg","to":"bob","text":null})",
+            R"({"type":"join","room":42})", R"({"type":"join","room":""})",
+            R"({"type":"leave"})", R"({"type":"room_msg","room":"reseau","text":7})",
+            " ", "\x01\x02\x03", "\xff\xfe\xfd" /* UTF-8 invalide */, "{\"type\":\"login\"",
+        };
+        auto victim = connectClient();
+        auto bob = loggedInClient("bob");
+        QVERIFY(victim && bob);
+
+        for (int pass = 0; pass < 2; ++pass) { // pass 0 : anonyme ; pass 1 : connecté
+            for (const QByteArray &line : garbage) {
+                victim->sendRaw(line + '\n');
+                const QJsonObject reply = victim->receive();
+                QVERIFY2(reply.value("type").toString() == Type::Error, line.constData());
+            }
+            if (pass == 0) {
+                QCOMPARE(registerAndLogin(*victim, "alice"), okReply(Type::Login));
+                victim->receive();
+            }
+        }
+        // La session fonctionne toujours, et l'autre client aussi.
+        victim->send(privateMessageRequest("bob", "toujours là"));
+        QCOMPARE(bob->receive().value("text").toString(), QStringLiteral("toujours là"));
+        QCOMPARE(m_server->onlineCount(), 2);
+    }
+
+    // Recette : 10 clients dans un même salon, chacun écrit, tous reçoivent tout.
+    void tenClientsInOneRoom()
+    {
+        std::vector<std::unique_ptr<TestClient>> clients;
+        for (int i = 0; i < 10; ++i) {
+            clients.push_back(loggedInClient(QStringLiteral("user%1").arg(i)));
+            QVERIFY(clients.back());
+            clients.back()->send(joinRequest("amphi"));
+            // Le nouveau et chaque membre déjà présent reçoivent l'annonce.
+            for (int j = 0; j <= i; ++j)
+                QCOMPARE(clients[j]->receive().value("pseudo").toString(), QStringLiteral("user%1").arg(i));
+        }
+        for (int i = 0; i < 10; ++i)
+            clients[i]->send(roomMessageRequest("amphi", QStringLiteral("message %1").arg(i)));
+        for (auto &client : clients) {
+            QSet<QString> texts;
+            for (int i = 0; i < 10; ++i)
+                texts.insert(client->receive().value("text").toString());
+            QCOMPARE(texts.size(), 10);
+        }
     }
 
     // Critère de recette : au moins 10 clients connectés simultanément.

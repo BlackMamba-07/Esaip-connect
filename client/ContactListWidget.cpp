@@ -28,6 +28,19 @@ void setStyleProperty(QWidget *widget, const char *name, const QVariant &value)
     widget->style()->polish(widget);
 }
 
+// Ligne sélectionnée (fond bleu) : style.qss éclaircit les textes secondaires.
+// Le style d'un enfant dépend d'une propriété du parent : on repolit tout.
+void setRowSelected(QWidget *row, bool selected)
+{
+    if (!row || row->property("selected").toBool() == selected)
+        return;
+    row->setProperty("selected", selected);
+    for (QWidget *w : row->findChildren<QWidget *>()) {
+        w->style()->unpolish(w);
+        w->style()->polish(w);
+    }
+}
+
 QWidget *createRow(const QString &pseudo)
 {
     auto *row = new QWidget;
@@ -82,9 +95,14 @@ ContactListWidget::ContactListWidget(QWidget *parent)
 {
     setObjectName("contactList");
     setSelectionMode(QAbstractItemView::SingleSelection);
-    connect(this, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *item) {
-        if (item)
+    connect(this, &QListWidget::currentItemChanged, this,
+            [this](QListWidgetItem *item, QListWidgetItem *previous) {
+        if (previous)
+            setRowSelected(itemWidget(previous), false);
+        if (item) {
+            setRowSelected(itemWidget(item), true);
             emit contactSelected(item->data(PseudoRole).toString());
+        }
     });
 }
 
@@ -114,8 +132,10 @@ void ContactListWidget::setContacts(const QList<Protocol::ContactInfo> &contacts
         it->setData(UnreadRole, k.unread);
         refreshRow(it);
     }
-    if (QListWidgetItem *it = findItem(selected))
+    if (QListWidgetItem *it = findItem(selected)) {
         setCurrentItem(it);
+        setRowSelected(itemWidget(it), true); // signal bloqué : à faire ici
+    }
     blockSignals(false);
 }
 

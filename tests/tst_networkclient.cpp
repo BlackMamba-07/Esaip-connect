@@ -1,6 +1,8 @@
 #include <QtTest>
 
 #include <QLoggingCategory>
+#include <QTcpServer>
+#include <QTcpSocket>
 
 #include <memory>
 
@@ -127,6 +129,46 @@ private slots:
         client.disconnectFromServer();
         QTRY_COMPARE_WITH_TIMEOUT(m_server->onlineCount(), 0, TimeoutMs);
         QTRY_COMPARE_WITH_TIMEOUT(disconnected.count(), 1, TimeoutMs);
+    }
+
+    // Phase 7 : un serveur défaillant (faux serveur) envoie n'importe quoi.
+    // Les messages illisibles ou incomplets sont ignorés ; une ligne trop
+    // longue coupe la connexion. Le client ne plante jamais.
+    void garbageFromServerIgnored()
+    {
+        QTcpServer fake;
+        QVERIFY(fake.listen(QHostAddress::LocalHost));
+        NetworkClient client;
+        QSignalSpy connected(&client, &NetworkClient::connected);
+        QSignalSpy status(&client, &NetworkClient::statusChanged);
+        QSignalSpy privateMsg(&client, &NetworkClient::privateMessageReceived);
+        QSignalSpy roomMsg(&client, &NetworkClient::roomMessageReceived);
+        QSignalSpy joined(&client, &NetworkClient::roomJoined);
+        QSignalSpy disconnected(&client, &NetworkClient::disconnected);
+        client.connectToServer("127.0.0.1", fake.serverPort());
+        QVERIFY(connected.wait(TimeoutMs));
+        QVERIFY(fake.waitForNewConnection(TimeoutMs)); // bloquant sans risque : rien à servir
+        QTcpSocket *peer = fake.nextPendingConnection();
+
+        peer->write("pas du json\n[1,2]\n{}\n{\"type\":42}\n");
+        peer->write(R"({"type":"private_msg","from":"bob"})" "\n");     // champs manquants
+        peer->write(R"({"type":"room_msg","room":7,"from":"bob","text":"x"})" "\n");
+        peer->write(R"({"type":"join","room":"reseau"})" "\n");            // pseudo manquant
+        peer->write(R"({"type":"status","pseudo":"bob","online":true})" "\n"); // valide
+        QVERIFY(status.wait(TimeoutMs));
+        QCOMPARE(status.count(), 1);
+        QCOMPARE(privateMsg.count(), 0);
+        QCOMPARE(roomMsg.count(), 0);
+        QCOMPARE(joined.count(), 0);
+
+        // Heure illisible : le message est gardé, avec l'heure de réception.
+        peer->write(R"({"type":"private_msg","from":"bob","to":"alice","text":"hey","time":"hier"})" "\n");
+        QVERIFY(privateMsg.wait(TimeoutMs));
+        QVERIFY(privateMsg.first().at(3).toDateTime().isValid());
+
+        peer->write(QByteArray(MaxLineSize + 10, 'a'));
+        QVERIFY(disconnected.wait(TimeoutMs));
+        QVERIFY(!client.isConnected());
     }
 };
 

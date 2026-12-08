@@ -6,9 +6,42 @@
 #include "Database.h"
 #include "Protocol.h"
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+
+// Qt écrit le journal dans le codage « ANSI » de Windows (1252 en français),
+// alors que la console utilise par défaut l'ancien codage DOS (page 850) :
+// les accents s'afficheraient mal (« Ó l'Úcoute »). On aligne la console sur
+// le codage ANSI le temps de l'exécution, puis on rétablit l'ancien codage.
+class ConsoleEncoding
+{
+public:
+    ConsoleEncoding() : m_previous(GetConsoleOutputCP()) { SetConsoleOutputCP(GetACP()); }
+    ~ConsoleEncoding() { SetConsoleOutputCP(m_previous); }
+
+private:
+    UINT m_previous;
+};
+
+// Ctrl+C ou fermeture de la console : on quitte proprement la boucle Qt
+// (base fermée, codage de la console rétabli) au lieu d'un arrêt brutal.
+// Appelé par Windows dans un autre thread ; QCoreApplication::quit() le permet.
+BOOL WINAPI onConsoleClose(DWORD)
+{
+    QCoreApplication::quit();
+    return TRUE;
+}
+#endif
+
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    const ConsoleEncoding consoleEncoding;
+#endif
     QCoreApplication app(argc, argv);
+#ifdef Q_OS_WIN
+    SetConsoleCtrlHandler(onConsoleClose, TRUE);
+#endif
     QCoreApplication::setApplicationName(Protocol::applicationName() + QStringLiteral(" Server"));
 
     // Journal horodaté dans la console (jamais de mot de passe dedans).
@@ -52,5 +85,7 @@ int main(int argc, char *argv[])
     qInfo().noquote() << Protocol::applicationName() << "- serveur à l'écoute sur le port" << port;
     qInfo().noquote() << "Base :" << QDir::toNativeSeparators(parser.value(dbOption));
     qInfo().noquote() << "Ctrl+C pour arrêter.";
-    return app.exec();
+    const int code = app.exec();
+    qInfo().noquote() << "Serveur arrêté.";
+    return code;
 }
