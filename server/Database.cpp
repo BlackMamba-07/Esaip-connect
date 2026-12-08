@@ -1,0 +1,106 @@
+#include "Database.h"
+
+#include <QDateTime>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QVariant>
+
+#include "Protocol.h"
+
+Database::Database()
+{
+    // Qt identifie chaque connexion par un nom : un nom unique par objet
+    // permet d'ouvrir plusieurs bases indépendantes (utile dans les tests).
+    static int counter = 0;
+    m_connectionName = QStringLiteral("esaip-db-%1").arg(++counter);
+}
+
+Database::~Database()
+{
+    if (m_db.isValid()) {
+        m_db.close();
+        m_db = QSqlDatabase(); // plus aucune copie : on peut retirer la connexion
+        QSqlDatabase::removeDatabase(m_connectionName);
+    }
+}
+
+bool Database::open(const QString &path)
+{
+    m_db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
+    m_db.setDatabaseName(path);
+    if (!m_db.open()) {
+        m_lastError = m_db.lastError().text();
+        return false;
+    }
+
+    // SQLite n'applique les clés étrangères que si on le demande, à chaque connexion.
+    return exec(QStringLiteral("PRAGMA foreign_keys = ON"))
+           && exec(QStringLiteral(
+               "CREATE TABLE IF NOT EXISTS users ("
+               "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
+               "  pseudo TEXT NOT NULL UNIQUE COLLATE NOCASE,"
+               "  salt BLOB NOT NULL,"
+               "  password_hash BLOB NOT NULL,"
+               "  created_at TEXT NOT NULL"
+               ")"))
+           && exec(QStringLiteral(
+               "CREATE TABLE IF NOT EXISTS contacts ("
+               "  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+               "  contact_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+               "  PRIMARY KEY (user_id, contact_id),"
+               "  CHECK (user_id <> contact_id)"
+               ")"));
+}
+
+QString Database::lastError() const
+{
+    return m_lastError;
+}
+
+bool Database::insertUser(const QString &pseudo, const QByteArray &salt, const QByteArray &passwordHash)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral(
+        "INSERT INTO users (pseudo, salt, password_hash, created_at) VALUES (?, ?, ?, ?)"));
+    query.addBindValue(pseudo);
+    query.addBindValue(salt);
+    query.addBindValue(passwordHash);
+    query.addBindValue(Protocol::formatTime(QDateTime::currentDateTimeUtc()));
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+std::optional<Database::UserRecord> Database::findUser(const QString &pseudo)
+{
+    QSqlQuery query(m_db);
+    // La colonne est déclarée COLLATE NOCASE : la comparaison ignore la casse.
+    query.prepare(QStringLiteral(
+        "SELECT id, pseudo, salt, password_hash FROM users WHERE pseudo = ?"));
+    query.addBindValue(pseudo);
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return std::nullopt;
+    }
+    if (!query.next())
+        return std::nullopt;
+
+    UserRecord user;
+    user.id = query.value(0).toLongLong();
+    user.pseudo = query.value(1).toString();
+    user.salt = query.value(2).toByteArray();
+    user.passwordHash = query.value(3).toByteArray();
+    return user;
+}
+
+bool Database::exec(const QString &sql)
+{
+    QSqlQuery query(m_db);
+    if (!query.exec(sql)) {
+        m_lastError = query.lastError().text();
+        return false;
+    }
+    return true;
+}

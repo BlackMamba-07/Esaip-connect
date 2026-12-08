@@ -39,6 +39,21 @@ regroupés à la racine de `build/` :
 .\build\esaip-client.exe
 ```
 
+Options du serveur (`.\build\esaip-server.exe --help`) :
+
+| Option | Rôle | Défaut |
+|---|---|---|
+| `-p`, `--port` | port d'écoute | 5050 |
+| `-d`, `--db` | fichier SQLite | `esaip.db` à côté de l'exécutable |
+
+Le serveur affiche son journal (connexions, comptes créés) dans la console.
+Lancé depuis Git Bash, définir d'abord `QT_FORCE_STDERR_LOGGING=1` pour voir ce journal.
+
+> Limite connue : la vérification d'un mot de passe (PBKDF2, 100 000 itérations)
+> occupe le serveur environ 0,3 s. C'est voulu (cela ralentit un attaquant), mais
+> pendant ce temps les autres clients attendent. Sans gêne pour une classe ;
+> 10 connexions *exactement simultanées* feraient attendre la dernière ~3 s.
+
 ## Arborescence
 
 | Dossier | Contenu |
@@ -53,7 +68,7 @@ regroupés à la racine de `build/` :
 
 - [x] Phase 0 : squelette CMake, 3 cibles
 - [x] Phase 1 : protocole, LineBuffer, validation
-- [ ] Phase 2 : serveur, base, inscription / connexion
+- [x] Phase 2 : serveur, base, inscription / connexion
 - [ ] Phase 3 : écran de connexion
 - [ ] Phase 4 : fenêtre principale, contacts, statuts
 - [ ] Phase 5 : messages privés
