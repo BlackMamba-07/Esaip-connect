@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractSocket>
+#include <QDateTime>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
@@ -39,6 +40,7 @@ public:
     void search(const QString &text);
     void addContact(const QString &pseudo);
     void requestContacts();
+    void sendPrivateMessage(const QString &to, const QString &text);
 
 signals:
     void connected();
@@ -52,6 +54,9 @@ signals:
     void searchResultReceived(const QStringList &users);
     void contactsReceived(const QList<Protocol::ContactInfo> &contacts);
     void statusChanged(const QString &pseudo, bool online);
+    // Message reçu, ou écho d'un message qu'on a envoyé (time en UTC).
+    void privateMessageReceived(const QString &from, const QString &to,
+                                const QString &text, const QDateTime &time);
 
 private slots:
     void onConnected();

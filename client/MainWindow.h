@@ -2,6 +2,7 @@
 
 #include <QMainWindow>
 
+#include "ConversationStore.h"
 #include "Protocol.h"
 
 class Avatar;
@@ -14,9 +15,10 @@ class QListWidget;
 class QPushButton;
 class QTimer;
 
-// Fenêtre principale : à gauche la recherche, les contacts et le profil,
+// Fenêtre principale : à gauche la recherche, les conversations et le profil,
 // à droite la discussion. Interface uniquement : les données viennent des
-// signaux de NetworkClient et les actions repartent par ses méthodes.
+// signaux de NetworkClient, la mémoire des messages de ConversationStore,
+// l'analyse des commandes de CommandParser.
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -24,7 +26,7 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(NetworkClient *client, QWidget *parent = nullptr);
 
-    // Prépare la fenêtre pour une nouvelle session (vide les listes).
+    // Prépare la fenêtre pour une nouvelle session (vide tout).
     void setCurrentUser(const QString &pseudo);
 
 signals:
@@ -37,6 +39,9 @@ private slots:
     void onContactsReceived(const QList<Protocol::ContactInfo> &contacts);
     void onStatusChanged(const QString &pseudo, bool online);
     void onContactSelected(const QString &pseudo);
+    void onInputSubmitted(const QString &input);
+    void onMessageAdded(const QString &conversation, const QString &name, const ChatMessage &message);
+    void onUnreadChanged(const QString &conversation, int count);
     void onRequestSucceeded(const QString &request);
     void onRequestFailed(const QString &request, const QString &code, const QString &message);
 
@@ -44,10 +49,13 @@ private:
     QWidget *createSidebar();
     void showSidebarMessage(const QString &text, const char *kind);
     void hideSearchResults();
+    void sendPrivateMessage(const QString &to, const QString &text);
 
     NetworkClient *m_client;
+    ConversationStore m_store;
     QString m_pseudo;
     QString m_pendingContact;
+    QString m_pendingOpen; // conversation à ouvrir à l'arrivée de l'écho d'un /msg
 
     QLineEdit *m_searchEdit;
     QTimer *m_searchTimer;

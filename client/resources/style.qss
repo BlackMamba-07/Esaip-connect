@@ -212,6 +212,75 @@ QPushButton#logoutButton:hover {
     color: #81a4d0;
 }
 
+/* Messages. */
+#messageArea, #messageList {
+    background-color: #010101;
+    border: none;
+}
+
+#dateSeparator {
+    color: #81a4d0;
+    font-size: 8pt;
+    padding: 8px;
+}
+
+#messageRow {
+    background-color: transparent;
+}
+
+QFrame#bubble {
+    background-color: #1e1e1e;
+    border-radius: 12px;
+}
+
+QFrame#bubble[outgoing="true"] {
+    background-color: #3978bb;
+}
+
+#bubble QLabel {
+    background-color: transparent;
+    color: #ffffff;
+}
+
+#bubble QLabel#bubbleSender {
+    color: #81a4d0;
+    font-weight: bold;
+    font-size: 9pt;
+}
+
+#bubble QLabel#bubbleTime {
+    color: #81a4d0;
+    font-size: 8pt;
+}
+
+/* Sur le bleu, #81a4d0 se lirait mal : heure en blanc atténué. */
+#bubble[outgoing="true"] QLabel#bubbleTime {
+    color: rgba(255, 255, 255, 170);
+}
+
+/* Avis (aide, erreurs) et saisie. */
+#chatNotice {
+    padding: 6px 16px;
+    background-color: #1e1e1e;
+}
+
+#chatNotice[kind="error"] {
+    color: #ff6b6b;
+}
+
+#chatNotice[kind="info"] {
+    color: #81a4d0;
+}
+
+#inputBar {
+    background-color: #1e1e1e;
+    border-top: 1px solid #333333;
+}
+
+#inputBar QLineEdit {
+    background-color: #010101;
+}
+
 /* ---------- Éléments colorés posés dans des zones transparentes ----------
  * Placés en dernier et préfixés par QLabel : ils doivent l'emporter sur les
  * règles « QLabel transparent » des zones qui les contiennent
@@ -237,4 +306,16 @@ QLabel#statusDot {
 
 QLabel#statusDot[online="true"] {
     background-color: #4caf50;
+}
+
+/* Nombre de messages non lus (F7). */
+QLabel#unreadBadge {
+    background-color: #3978bb;
+    color: #ffffff;
+    border-radius: 9px;
+    min-width: 18px;
+    max-height: 18px;
+    padding: 0 5px;
+    font-size: 8pt;
+    font-weight: bold;
 }

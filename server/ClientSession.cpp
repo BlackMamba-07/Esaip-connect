@@ -2,9 +2,12 @@
 
 #include <QTcpSocket>
 
+#include <QDateTime>
+
 #include "AuthService.h"
 #include "ChatServer.h"
 #include "Protocol.h"
+#include "Validation.h"
 
 using namespace Protocol;
 
@@ -97,8 +100,40 @@ void ClientSession::handle(const QJsonObject &message)
         handleAddContact(message);
     else if (type == Type::Contacts)
         sendContactList();
+    else if (type == Type::PrivateMsg)
+        handlePrivateMessage(message);
     else
-        sendError(type, ErrorCode::BadFormat); // messages et salons : phases 5 et 6
+        sendError(type, ErrorCode::BadFormat); // salons : phase 6
+}
+
+void ClientSession::handlePrivateMessage(const QJsonObject &message)
+{
+    if (!hasString(message, "to") || !hasString(message, "text")) {
+        sendError(Type::PrivateMsg, ErrorCode::BadFormat);
+        return;
+    }
+    const QString to = message.value("to").toString();
+    const QString text = message.value("text").toString();
+    if (!Validation::isValidMessage(text)) {
+        sendError(Type::PrivateMsg, ErrorCode::InvalidMessage);
+        return;
+    }
+
+    ClientSession *recipient = m_server->sessionFor(to);
+    if (!recipient) {
+        // Hors ligne ou inexistant : on regarde la base pour donner la bonne raison.
+        const bool exists = Validation::isValidPseudo(to) && m_server->auth().userExists(to);
+        sendError(Type::PrivateMsg, exists ? ErrorCode::UserOffline : ErrorCode::UserNotFound);
+        return;
+    }
+
+    // Le serveur fixe l'expéditeur (jamais un "from" fourni par le client)
+    // et l'heure, en UTC. Les pseudos sont ceux des sessions, casse d'origine.
+    const QJsonObject event = privateMessageEvent(m_pseudo, recipient->pseudo(), text,
+                                                  QDateTime::currentDateTimeUtc());
+    recipient->send(event);
+    if (recipient != this)
+        send(event); // renvoyé à l'expéditeur : sa bulle s'affiche à cette réception
 }
 
 void ClientSession::handleRegister(const QJsonObject &message)

@@ -4,8 +4,10 @@
 
 #include "Protocol.h"
 
-// Liste des contacts : avatar à initiale, pseudo, pastille et texte de statut.
-// Interface uniquement : elle affiche ce que le serveur annonce.
+// Liste des conversations : avatar à initiale, pseudo, pastille de statut,
+// dernier message et nombre de non-lus. Elle contient les contacts, plus les
+// personnes hors contacts avec qui on a échangé un message pendant la session.
+// Interface uniquement : elle affiche ce qu'on lui donne.
 class ContactListWidget : public QListWidget
 {
     Q_OBJECT
@@ -13,20 +15,29 @@ class ContactListWidget : public QListWidget
 public:
     explicit ContactListWidget(QWidget *parent = nullptr);
 
-    // Remplace toute la liste (réponse {"type":"contacts"}).
+    // Remplace les contacts (réponse {"type":"contacts"}). Les conversations
+    // hors contacts, derniers messages et non-lus sont conservés.
     void setContacts(const QList<Protocol::ContactInfo> &contacts);
 
-    // Met à jour un seul contact (événement {"type":"status"}).
+    // Ajoute une ligne pour une personne qui n'est pas dans les contacts.
+    void addConversation(const QString &pseudo);
+
     void setOnline(const QString &pseudo, bool online);
+    void setLastMessage(const QString &pseudo, const QString &text);
+    void setUnread(const QString &pseudo, int count);
 
     bool contains(const QString &pseudo) const;
     bool isOnline(const QString &pseudo) const;
+    int unread(const QString &pseudo) const;
+    QString statusText(const QString &pseudo) const;
     QString currentPseudo() const;
+    void select(const QString &pseudo);
 
 signals:
     void contactSelected(const QString &pseudo);
 
 private:
     QListWidgetItem *findItem(const QString &pseudo) const;
-    void updateRow(QListWidgetItem *item, bool online);
+    QListWidgetItem *createItem(const QString &pseudo, bool isContact, bool online);
+    void refreshRow(QListWidgetItem *item);
 };

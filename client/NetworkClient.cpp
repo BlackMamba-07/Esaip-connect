@@ -89,6 +89,11 @@ void NetworkClient::requestContacts()
     send(contactsRequest());
 }
 
+void NetworkClient::sendPrivateMessage(const QString &to, const QString &text)
+{
+    send(privateMessageRequest(to, text));
+}
+
 void NetworkClient::onConnected()
 {
     m_connectTimer->stop();
@@ -124,8 +129,15 @@ void NetworkClient::dispatch(const QJsonObject &message)
         emit contactsReceived(parseContactList(message));
     } else if (type == Type::Status && hasString(message, "pseudo")) {
         emit statusChanged(message.value("pseudo").toString(), message.value("online").toBool());
+    } else if (type == Type::PrivateMsg && hasString(message, "from") && hasString(message, "to")
+               && hasString(message, "text")) {
+        QDateTime time = parseTime(message.value("time").toString());
+        if (!time.isValid())
+            time = QDateTime::currentDateTimeUtc();
+        emit privateMessageReceived(message.value("from").toString(), message.value("to").toString(),
+                                    message.value("text").toString(), time);
     }
-    // Messages et salons : phases 5 et 6.
+    // Salons : phase 6.
 }
 
 void NetworkClient::onDisconnected()

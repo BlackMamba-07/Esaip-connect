@@ -71,6 +71,6 @@ Lancé depuis Git Bash, définir d'abord `QT_FORCE_STDERR_LOGGING=1` pour voir c
 - [x] Phase 2 : serveur, base, inscription / connexion
 - [x] Phase 3 : écran de connexion
 - [x] Phase 4 : fenêtre principale, contacts, statuts
-- [ ] Phase 5 : messages privés
+- [x] Phase 5 : messages privés
 - [ ] Phase 6 : salons
 - [ ] Phase 7 : robustesse, style final, livraison

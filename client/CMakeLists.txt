@@ -6,6 +6,9 @@ add_library(esaip_client_core STATIC
     ContactListWidget.h ContactListWidget.cpp
     ChatView.h ChatView.cpp
     Avatar.h Avatar.cpp
+    MessageBubble.h MessageBubble.cpp
+    CommandParser.h CommandParser.cpp
+    ConversationStore.h ConversationStore.cpp
 )
 target_include_directories(esaip_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(esaip_client_core PUBLIC esaip_common Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)

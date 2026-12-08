@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QElapsedTimer>
 #include <QLoggingCategory>
 #include <QTcpSocket>
 
@@ -360,6 +361,104 @@ private slots:
         bob->send(contactsRequest());
         // Le prochain message de Bob est sa réponse, pas un statut d'Alice.
         QCOMPARE(bob->receive(), contactList({}));
+    }
+
+    // --- Phase 5 : messages privés ---
+
+    // T05 et critère de fin de phase 5 : Alice écrit à Bob, Carol connectée ;
+    // seul Bob reçoit (Alice reçoit l'écho de son propre message).
+    void privateMessageOnlyToRecipient()
+    {
+        auto alice = connectClient();
+        auto bob = connectClient();
+        auto carol = connectClient();
+        QVERIFY(alice && bob && carol);
+        for (auto *c : {alice.get(), bob.get(), carol.get()}) {
+            const QString name = c == alice.get() ? "alice" : c == bob.get() ? "bob" : "carol";
+            QCOMPARE(registerAndLogin(*c, name), okReply(Type::Login));
+            c->receive(); // liste des contacts
+        }
+
+        QElapsedTimer timer;
+        timer.start();
+        // Un "from" falsifié est ignoré : c'est le serveur qui fixe l'expéditeur.
+        QJsonObject request = privateMessageRequest("bob", "Salut !");
+        request.insert("from", "mallory");
+        alice->send(request);
+
+        const QJsonObject received = bob->receive();
+        const qint64 elapsed = timer.elapsed();
+        QCOMPARE(received.value("type").toString(), Type::PrivateMsg);
+        QCOMPARE(received.value("from").toString(), QStringLiteral("alice"));
+        QCOMPARE(received.value("to").toString(), QStringLiteral("bob"));
+        QCOMPARE(received.value("text").toString(), QStringLiteral("Salut !"));
+        QVERIFY2(elapsed < 1000, qPrintable(QStringLiteral("%1 ms").arg(elapsed)));
+
+        // Heure fixée par le serveur, en UTC, il y a moins de 5 secondes.
+        const QDateTime time = parseTime(received.value("time").toString());
+        QVERIFY(time.isValid());
+        QVERIFY(received.value("time").toString().endsWith('Z'));
+        QVERIFY(qAbs(time.secsTo(QDateTime::currentDateTimeUtc())) < 5);
+
+        QCOMPARE(alice->receive(), received); // écho identique pour l'expéditeur
+
+        // Carol ne reçoit rien : son prochain message est la réponse à sa requête.
+        carol->send(contactsRequest());
+        QCOMPARE(carol->receive(), contactList({}));
+    }
+
+    void privateMessageRecipientCaseIgnored()
+    {
+        auto alice = connectClient();
+        auto bob = connectClient();
+        QVERIFY(alice && bob);
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+        QCOMPARE(registerAndLogin(*bob, "Bob"), okReply(Type::Login));
+        bob->receive();
+        alice->send(privateMessageRequest("BOB", "hey"));
+        QCOMPARE(bob->receive().value("to").toString(), QStringLiteral("Bob")); // casse d'origine
+    }
+
+    // T06 et autres refus.
+    void privateMessageErrors()
+    {
+        auto alice = connectClient();
+        auto bob = connectClient();
+        QVERIFY(alice && bob);
+        bob->send(registerRequest("bob", "motdepasse")); // compte existant, hors ligne
+        bob->receive();
+        alice->send(privateMessageRequest("bob", "avant login"));
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::NotAuthenticated));
+
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+
+        alice->send(privateMessageRequest("bob", "Tu es là ?"));
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::UserOffline));
+        alice->send(privateMessageRequest("personne", "Allô"));
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::UserNotFound));
+        alice->send(privateMessageRequest("bob", "   "));
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::InvalidMessage));
+        alice->send(privateMessageRequest("bob", QString(2001, 'a')));
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::InvalidMessage));
+        alice->sendRaw(R"({"type":"private_msg","to":"bob"})" "\n");
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::BadFormat));
+    }
+
+    void longestMessageAccepted()
+    {
+        auto alice = connectClient();
+        auto bob = connectClient();
+        QVERIFY(alice && bob);
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+        QCOMPARE(registerAndLogin(*bob, "bob"), okReply(Type::Login));
+        bob->receive();
+        // 2 000 caractères accentués : plus de 2 000 octets, toujours sous 16 Ko.
+        const QString text(2000, QChar(u'é'));
+        alice->send(privateMessageRequest("bob", text));
+        QCOMPARE(bob->receive().value("text").toString(), text);
     }
 
     // Critère de recette : au moins 10 clients connectés simultanément.

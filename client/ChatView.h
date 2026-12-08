@@ -1,12 +1,19 @@
 #pragma once
 
+#include <QDate>
 #include <QWidget>
+
+#include "ConversationStore.h"
 
 class Avatar;
 class QLabel;
+class QLineEdit;
+class QPushButton;
+class QScrollArea;
+class QVBoxLayout;
 
-// Partie droite de la fenêtre : en-tête de la discussion (nom, statut).
-// Phase 4 : en-tête seulement. Bulles, saisie et envoi : phase 5.
+// Partie droite de la fenêtre : en-tête (nom, statut), messages défilants
+// avec séparateurs de date, zone d'avis, champ de saisie et bouton d'envoi.
 class ChatView : public QWidget
 {
     Q_OBJECT
@@ -14,16 +21,38 @@ class ChatView : public QWidget
 public:
     explicit ChatView(QWidget *parent = nullptr);
 
-    void showContact(const QString &pseudo, bool online);
-    void setOnline(bool online);
+    // Ouvre une conversation et affiche son historique de la session.
+    void showConversation(const QString &name, const QString &status,
+                          const QList<ChatMessage> &messages);
+    void appendMessage(const ChatMessage &message);
+    void setStatusText(const QString &status);
     void clear();
-    QString currentPseudo() const;
+    QString currentName() const;
+
+    // Message d'information ou d'erreur au-dessus du champ de saisie.
+    void showNotice(const QString &text, bool error);
+    void hideNotice();
+
+signals:
+    // L'utilisateur a validé sa saisie (Entrée ou bouton Envoyer).
+    void inputSubmitted(const QString &text);
 
 private:
-    QString m_pseudo;
+    void clearMessages();
+    void addDateSeparatorIfNeeded(const QDateTime &time);
+    void submit();
+
+    QString m_name;
+    QDate m_lastDate;
+
     QWidget *m_header;
     Avatar *m_avatar;
     QLabel *m_title;
     QLabel *m_status;
+    QScrollArea *m_scrollArea;
+    QVBoxLayout *m_messagesLayout;
     QLabel *m_placeholder;
+    QLabel *m_notice;
+    QLineEdit *m_input;
+    QPushButton *m_sendButton;
 };

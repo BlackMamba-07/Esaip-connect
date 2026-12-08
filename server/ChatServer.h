@@ -30,6 +30,7 @@ public:
     // Faux si ce compte a déjà une session active (une seule par compte).
     bool setOnline(ClientSession *session, const QString &pseudo);
     bool isOnline(const QString &pseudo) const;
+    ClientSession *sessionFor(const QString &pseudo) const;
     int onlineCount() const;
     int sessionCount() const;
 

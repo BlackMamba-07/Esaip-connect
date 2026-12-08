@@ -39,3 +39,8 @@ std::optional<QString> AuthService::checkLogin(const QString &pseudo, const QStr
         return std::nullopt;
     return user->pseudo;
 }
+
+bool AuthService::userExists(const QString &pseudo)
+{
+    return m_database.findUser(pseudo).has_value();
+}

@@ -12,6 +12,7 @@
 #include "ContactListWidget.h"
 #include "Database.h"
 #include "MainWindow.h"
+#include "MessageBubble.h"
 #include "NetworkClient.h"
 #include "Protocol.h"
 
@@ -75,6 +76,20 @@ private:
         results->setCurrentRow(0);
         QTest::mouseClick(user.child<QPushButton>("addContactButton"), Qt::LeftButton);
         return QTest::qWaitFor([&] { return user.contacts()->contains(expected); }, TimeoutMs);
+    }
+
+    // Remplit le champ de saisie puis appuie sur Entrée. (QTest::keyClicks ne
+    // sait simuler que des touches ASCII : impossible avec « là » ou « é ».)
+    static void typeAndSend(User &user, const QString &text)
+    {
+        auto *input = user.child<QLineEdit>("messageEdit");
+        input->setText(text);
+        QTest::keyClick(input, Qt::Key_Return);
+    }
+
+    static QList<MessageBubble *> bubbles(User &user)
+    {
+        return user.window->findChildren<MessageBubble *>();
     }
 
 private slots:
@@ -188,6 +203,113 @@ private slots:
         QTest::keyClicks(alice.child<QLineEdit>("searchEdit"), "personne");
         auto *message = alice.child<QLabel>("sidebarMessage");
         QTRY_COMPARE_WITH_TIMEOUT(message->text(), QStringLiteral("Aucun utilisateur trouvé."), TimeoutMs);
+    }
+
+    // --- Phase 5 : messages privés dans l'interface ---
+
+    // Alice écrit à Bob depuis l'interface : bulle chez Alice (écho), conversation
+    // et compteur de non-lus chez Bob, qui n'a pas Alice en contact.
+    void privateMessageThroughUi()
+    {
+        User alice;
+        User bob;
+        QVERIFY(signIn(bob, port(), "bob"));
+        QVERIFY(signIn(alice, port(), "alice"));
+        QVERIFY(addContactThroughUi(alice, "bo", "bob"));
+
+        alice.contacts()->select("bob");
+        typeAndSend(alice, "Bonjour Bob");
+        QTRY_COMPARE_WITH_TIMEOUT(bubbles(alice).size(), 1, TimeoutMs);
+        QVERIFY(bubbles(alice).first()->isOutgoing());
+
+        // Chez Bob : ligne « alice » créée, aperçu et 1 non lu.
+        QTRY_VERIFY_WITH_TIMEOUT(bob.contacts()->contains("alice"), TimeoutMs);
+        QCOMPARE(bob.contacts()->unread("alice"), 1);
+        QCOMPARE(bubbles(bob).size(), 0); // conversation pas encore ouverte
+
+        typeAndSend(alice, "Tu es là ?");
+        QTRY_COMPARE_WITH_TIMEOUT(bob.contacts()->unread("alice"), 2, TimeoutMs);
+
+        // Bob ouvre la conversation : non-lus à zéro, deux bulles reçues.
+        bob.contacts()->select("alice");
+        QCOMPARE(bob.contacts()->unread("alice"), 0);
+        QCOMPARE(bubbles(bob).size(), 2);
+        QVERIFY(!bubbles(bob).first()->isOutgoing());
+        QCOMPARE(bubbles(bob).last()->text(), QStringLiteral("Tu es là ?"));
+
+        // Conversation ouverte : un nouveau message s'affiche sans compter comme non lu.
+        typeAndSend(alice, "Super");
+        QTRY_COMPARE_WITH_TIMEOUT(bubbles(bob).size(), 3, TimeoutMs);
+        QCOMPARE(bob.contacts()->unread("alice"), 0);
+    }
+
+    // /msg sans conversation ouverte : le message part et la conversation s'ouvre.
+    void msgCommandOpensConversation()
+    {
+        User alice;
+        User bob;
+        QVERIFY(signIn(bob, port(), "bob"));
+        QVERIFY(signIn(alice, port(), "alice"));
+        typeAndSend(alice, "/msg bob Coucou par commande");
+        QTRY_COMPARE_WITH_TIMEOUT(alice.contacts()->currentPseudo(), QStringLiteral("bob"), TimeoutMs);
+        QCOMPARE(bubbles(alice).size(), 1);
+        QCOMPARE(bubbles(alice).first()->text(), QStringLiteral("Coucou par commande"));
+        QTRY_COMPARE_WITH_TIMEOUT(bob.contacts()->unread("alice"), 1, TimeoutMs);
+    }
+
+    void offlineRecipientShowsNotice()
+    {
+        User alice;
+        User bob;
+        QVERIFY(signIn(bob, port(), "bob", false)); // existe mais hors ligne
+        QVERIFY(signIn(alice, port(), "alice"));
+        QVERIFY(addContactThroughUi(alice, "bo", "bob"));
+        alice.contacts()->select("bob");
+        typeAndSend(alice, "Tu es là ?");
+        auto *notice = alice.child<QLabel>("chatNotice");
+        QTRY_COMPARE_WITH_TIMEOUT(notice->text(), errorMessage(ErrorCode::UserOffline), TimeoutMs);
+        QCOMPARE(bubbles(alice).size(), 0);
+    }
+
+    // Le texte des utilisateurs n'est jamais interprété comme du HTML.
+    void htmlIsShownAsPlainText()
+    {
+        User alice;
+        User bob;
+        QVERIFY(signIn(bob, port(), "bob"));
+        QVERIFY(signIn(alice, port(), "alice"));
+        typeAndSend(alice, "/msg bob <b>gras</b> <img src=x>");
+        QTRY_COMPARE_WITH_TIMEOUT(bubbles(alice).size(), 1, TimeoutMs);
+        auto *label = bubbles(alice).first()->findChild<QLabel *>("bubbleText");
+        QCOMPARE(label->textFormat(), Qt::PlainText);
+        QCOMPARE(label->text(), QStringLiteral("<b>gras</b> <img src=x>"));
+    }
+
+    void quitCommandLogsOut()
+    {
+        User alice;
+        QVERIFY(signIn(alice, port(), "alice"));
+        QSignalSpy logout(alice.window.get(), &MainWindow::logoutRequested);
+        typeAndSend(alice, "/quit");
+        QCOMPARE(logout.count(), 1);
+    }
+
+    void unknownCommandShowsHelp()
+    {
+        User alice;
+        QVERIFY(signIn(alice, port(), "alice"));
+        typeAndSend(alice, "/danse");
+        const QString notice = alice.child<QLabel>("chatNotice")->text();
+        QVERIFY(notice.contains("Commande inconnue : /danse"));
+        QVERIFY(notice.contains("/msg pseudo texte"));
+    }
+
+    void textWithoutConversationShowsHint()
+    {
+        User alice;
+        QVERIFY(signIn(alice, port(), "alice"));
+        typeAndSend(alice, "Bonjour ?");
+        QVERIFY(alice.child<QLabel>("chatNotice")->text().contains("/msg"));
     }
 
     // Sélection d'un contact : l'en-tête suit son statut en direct.

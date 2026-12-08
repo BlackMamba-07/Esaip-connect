@@ -12,8 +12,10 @@
 
 #include "Avatar.h"
 #include "ChatView.h"
+#include "CommandParser.h"
 #include "ContactListWidget.h"
 #include "NetworkClient.h"
+#include "Validation.h"
 
 using namespace Protocol;
 
@@ -57,7 +59,12 @@ MainWindow::MainWindow(NetworkClient *client, QWidget *parent)
     connect(m_searchResults, &QListWidget::itemDoubleClicked, this, &MainWindow::onAddContactClicked);
     connect(m_addButton, &QPushButton::clicked, this, &MainWindow::onAddContactClicked);
     connect(m_contacts, &ContactListWidget::contactSelected, this, &MainWindow::onContactSelected);
+    connect(m_chatView, &ChatView::inputSubmitted, this, &MainWindow::onInputSubmitted);
+    connect(&m_store, &ConversationStore::messageAdded, this, &MainWindow::onMessageAdded);
+    connect(&m_store, &ConversationStore::unreadChanged, this, &MainWindow::onUnreadChanged);
 
+    connect(m_client, &NetworkClient::privateMessageReceived, &m_store,
+            &ConversationStore::addPrivateMessage);
     connect(m_client, &NetworkClient::searchResultReceived, this, &MainWindow::onSearchResult);
     connect(m_client, &NetworkClient::contactsReceived, this, &MainWindow::onContactsReceived);
     connect(m_client, &NetworkClient::statusChanged, this, &MainWindow::onStatusChanged);
@@ -123,6 +130,8 @@ void MainWindow::setCurrentUser(const QString &pseudo)
 {
     m_pseudo = pseudo;
     m_pendingContact.clear();
+    m_pendingOpen.clear();
+    m_store.reset(pseudo);
     m_profileAvatar->setPseudo(pseudo);
     m_profileName->setText(pseudo);
     setWindowTitle(QStringLiteral("%1 - %2").arg(applicationName(), pseudo));
@@ -130,7 +139,7 @@ void MainWindow::setCurrentUser(const QString &pseudo)
     m_searchEdit->clear();
     hideSearchResults();
     m_sidebarMessage->hide();
-    m_contacts->setContacts({});
+    m_contacts->clear();
     m_chatView->clear();
 }
 
@@ -173,22 +182,93 @@ void MainWindow::onAddContactClicked()
 void MainWindow::onContactsReceived(const QList<ContactInfo> &contacts)
 {
     m_contacts->setContacts(contacts);
-    // Le contact affiché à droite peut avoir changé de statut entre-temps.
-    const QString shown = m_chatView->currentPseudo();
+    // La conversation affichée peut avoir changé de statut entre-temps.
+    const QString shown = m_chatView->currentName();
     if (!shown.isEmpty())
-        m_chatView->setOnline(m_contacts->isOnline(shown));
+        m_chatView->setStatusText(m_contacts->statusText(shown));
 }
 
 void MainWindow::onStatusChanged(const QString &pseudo, bool online)
 {
     m_contacts->setOnline(pseudo, online);
-    if (m_chatView->currentPseudo().compare(pseudo, Qt::CaseInsensitive) == 0)
-        m_chatView->setOnline(online);
+    if (m_chatView->currentName().compare(pseudo, Qt::CaseInsensitive) == 0)
+        m_chatView->setStatusText(m_contacts->statusText(pseudo));
 }
 
 void MainWindow::onContactSelected(const QString &pseudo)
 {
-    m_chatView->showContact(pseudo, m_contacts->isOnline(pseudo));
+    const QString key = ConversationStore::keyFor(pseudo);
+    m_store.setActive(key); // remet les non-lus à zéro
+    m_chatView->showConversation(pseudo, m_contacts->statusText(pseudo), m_store.messages(key));
+}
+
+void MainWindow::onInputSubmitted(const QString &input)
+{
+    const Command command = CommandParser::parse(input);
+    switch (command.type) {
+    case Command::Type::Empty:
+        break;
+    case Command::Type::Text:
+        if (m_chatView->currentName().isEmpty())
+            m_chatView->showNotice(QStringLiteral("Sélectionnez d'abord un contact, ou tapez /msg pseudo texte."), true);
+        else
+            sendPrivateMessage(m_chatView->currentName(), command.text);
+        break;
+    case Command::Type::PrivateMessage:
+        m_pendingOpen = command.target;
+        sendPrivateMessage(command.target, command.text);
+        break;
+    case Command::Type::Join:
+        m_chatView->showNotice(QStringLiteral("Les salons arrivent à la phase 6."), false);
+        break;
+    case Command::Type::Quit:
+        emit logoutRequested();
+        break;
+    case Command::Type::Help:
+        if (command.target.isEmpty())
+            m_chatView->showNotice(CommandParser::helpText(), false);
+        else
+            m_chatView->showNotice(QStringLiteral("Commande inconnue : %1\n%2")
+                                       .arg(command.target, CommandParser::helpText()), true);
+        break;
+    case Command::Type::Invalid:
+        m_chatView->showNotice(command.text, true);
+        break;
+    }
+}
+
+void MainWindow::sendPrivateMessage(const QString &to, const QString &text)
+{
+    // Contrôle local pour une réponse immédiate ; le serveur revérifie.
+    if (!Validation::isValidMessage(text)) {
+        m_chatView->showNotice(errorMessage(ErrorCode::InvalidMessage), true);
+        return;
+    }
+    // Pas de bulle tout de suite : elle s'affichera à la réception de l'écho
+    // envoyé par le serveur, preuve que le message est bien parti.
+    m_client->sendPrivateMessage(to, text);
+}
+
+void MainWindow::onMessageAdded(const QString &conversation, const QString &name, const ChatMessage &message)
+{
+    // Message d'une personne hors contacts : on lui crée une ligne.
+    if (!m_contacts->contains(name))
+        m_contacts->addConversation(name);
+    m_contacts->setLastMessage(name, message.outgoing ? QStringLiteral("Vous : ") + message.text
+                                                      : message.text);
+
+    if (conversation == m_store.active()) {
+        m_chatView->appendMessage(message);
+    } else if (message.outgoing && name.compare(m_pendingOpen, Qt::CaseInsensitive) == 0) {
+        // Écho d'un /msg : on ouvre la conversation correspondante.
+        m_pendingOpen.clear();
+        m_contacts->select(name);
+    }
+}
+
+void MainWindow::onUnreadChanged(const QString &conversation, int count)
+{
+    m_contacts->setUnread(conversation, count);
 }
 
 void MainWindow::onRequestSucceeded(const QString &request)
@@ -204,8 +284,12 @@ void MainWindow::onRequestSucceeded(const QString &request)
 void MainWindow::onRequestFailed(const QString &request, const QString &code, const QString &message)
 {
     Q_UNUSED(code)
-    if (request == Type::AddContact || request == Type::Search)
+    if (request == Type::AddContact || request == Type::Search) {
         showSidebarMessage(message, "error");
+    } else if (request == Type::PrivateMsg) {
+        m_pendingOpen.clear();
+        m_chatView->showNotice(message, true); // ex. « Cet utilisateur est hors ligne »
+    }
 }
 
 void MainWindow::showSidebarMessage(const QString &text, const char *kind)

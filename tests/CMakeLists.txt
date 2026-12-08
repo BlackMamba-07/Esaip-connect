@@ -14,6 +14,8 @@ esaip_add_test(tst_server esaip_server_core)
 esaip_add_test(tst_networkclient esaip_server_core esaip_client_core)
 esaip_add_test(tst_loginwindow esaip_server_core esaip_client_core)
 esaip_add_test(tst_mainwindow esaip_server_core esaip_client_core)
+esaip_add_test(tst_commandparser esaip_client_core)
+esaip_add_test(tst_conversationstore esaip_client_core)
 
 # Tests d'interface sans affichage : les fenêtres sont créées hors écran.
 set_tests_properties(tst_loginwindow tst_mainwindow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

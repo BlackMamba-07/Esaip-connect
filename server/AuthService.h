@@ -22,6 +22,8 @@ public:
     // qui est faux, pour ne pas aider un attaquant.
     std::optional<QString> checkLogin(const QString &pseudo, const QString &password);
 
+    bool userExists(const QString &pseudo);
+
 private:
     Database &m_database;
 };

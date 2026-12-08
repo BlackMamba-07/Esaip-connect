@@ -58,6 +58,11 @@ bool ChatServer::isOnline(const QString &pseudo) const
     return m_online.contains(key(pseudo));
 }
 
+ClientSession *ChatServer::sessionFor(const QString &pseudo) const
+{
+    return m_online.value(key(pseudo), nullptr);
+}
+
 int ChatServer::onlineCount() const
 {
     return m_online.size();
