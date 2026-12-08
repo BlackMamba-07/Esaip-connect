@@ -185,4 +185,27 @@ QJsonObject roomMessageEvent(const QString &room, const QString &from,
             {"time", formatTime(time)}};
 }
 
+// --- Lecture des listes reçues ---
+
+QStringList toStringList(const QJsonValue &array)
+{
+    QStringList result;
+    for (const QJsonValue &value : array.toArray()) {
+        if (value.isString())
+            result.append(value.toString());
+    }
+    return result;
+}
+
+QList<ContactInfo> parseContactList(const QJsonObject &message)
+{
+    QList<ContactInfo> contacts;
+    for (const QJsonValue &value : message.value("list").toArray()) {
+        const QJsonObject item = value.toObject();
+        if (hasString(item, "pseudo"))
+            contacts.append({item.value("pseudo").toString(), item.value("online").toBool()});
+    }
+    return contacts;
+}
+
 } // namespace Protocol

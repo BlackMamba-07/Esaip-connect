@@ -110,6 +110,64 @@ private slots:
         QSqlDatabase::removeDatabase("raw");
     }
 
+    void searchFindsSubstringIgnoringCase()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        for (const char *p : {"bob", "Boris", "alice", "jimbo", "robert"})
+            QVERIFY(db.insertUser(p, "s", "h"));
+        // "bo" au début, au milieu ou à la fin ; "robert" ne contient pas "bo".
+        QCOMPARE(db.searchUsers("bo", "", 20), (QStringList{"bob", "Boris", "jimbo"}));
+        QCOMPARE(db.searchUsers("BO", "", 20), (QStringList{"bob", "Boris", "jimbo"}));
+        QCOMPARE(db.searchUsers("xyz", "", 20), QStringList{});
+    }
+
+    void searchExcludesRequesterAndRespectsLimit()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        for (int i = 0; i < 25; ++i)
+            QVERIFY(db.insertUser(QStringLiteral("user%1").arg(i, 2, 10, QChar('0')), "s", "h"));
+        const QStringList found = db.searchUsers("user", "USER00", 20);
+        QCOMPARE(found.size(), 20);
+        QVERIFY(!found.contains("user00"));
+        QCOMPARE(found.first(), QStringLiteral("user01"));
+    }
+
+    // % et _ sont des jokers en SQL : ils doivent être cherchés tels quels.
+    void searchTreatsWildcardsLiterally()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        QVERIFY(db.insertUser("a_b", "s", "h"));
+        QVERIFY(db.insertUser("axb", "s", "h"));
+        QCOMPARE(db.searchUsers("_", "", 20), QStringList{"a_b"});
+        QCOMPARE(db.searchUsers("%", "", 20), QStringList{});
+    }
+
+    void contactsAndWatchers()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        QVERIFY(db.insertUser("alice", "s", "h"));
+        QVERIFY(db.insertUser("bob", "s", "h"));
+        QVERIFY(db.insertUser("carol", "s", "h"));
+        const qint64 alice = db.findUser("alice")->id;
+        const qint64 bob = db.findUser("bob")->id;
+        const qint64 carol = db.findUser("carol")->id;
+
+        QVERIFY(db.insertContact(alice, carol));
+        QVERIFY(db.insertContact(alice, bob));
+        QVERIFY(db.insertContact(carol, bob));
+        QVERIFY(!db.insertContact(alice, bob)); // doublon refusé par la clé primaire
+
+        QVERIFY(db.contactExists(alice, bob));
+        QVERIFY(!db.contactExists(bob, alice)); // relation à sens unique
+        QCOMPARE(db.contactsOf(alice), (QStringList{"bob", "carol"}));
+        QCOMPARE(db.contactsOf(bob), QStringList{});
+        QCOMPARE(db.watchersOf(bob), (QStringList{"alice", "carol"}));
+    }
+
     void foreignKeysEnabledOnOurConnection()
     {
         Database db;

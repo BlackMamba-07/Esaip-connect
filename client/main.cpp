@@ -18,7 +18,7 @@ int main(int argc, char *argv[])
 
     NetworkClient client;
     LoginWindow loginWindow(&client);
-    MainWindow mainWindow;
+    MainWindow mainWindow(&client);
 
     // Connexion réussie : on passe à la fenêtre principale.
     QObject::connect(&loginWindow, &LoginWindow::loggedIn, [&](const QString &pseudo) {

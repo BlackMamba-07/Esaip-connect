@@ -6,6 +6,7 @@
 #include <QString>
 
 #include "LineBuffer.h"
+#include "Protocol.h"
 
 class QTcpSocket;
 class QTimer;
@@ -35,6 +36,9 @@ public:
     void send(const QJsonObject &message);
     void registerAccount(const QString &pseudo, const QString &password);
     void login(const QString &pseudo, const QString &password);
+    void search(const QString &text);
+    void addContact(const QString &pseudo);
+    void requestContacts();
 
 signals:
     void connected();
@@ -44,6 +48,10 @@ signals:
 
     void requestSucceeded(const QString &request);
     void requestFailed(const QString &request, const QString &code, const QString &message);
+
+    void searchResultReceived(const QStringList &users);
+    void contactsReceived(const QList<Protocol::ContactInfo> &contacts);
+    void statusChanged(const QString &pseudo, bool online);
 
 private slots:
     void onConnected();

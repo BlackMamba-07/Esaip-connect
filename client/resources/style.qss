@@ -5,6 +5,7 @@
  * Tertiaire   #010101 : fond
  * Texte       #ffffff ; panneaux et bulles reçues #1e1e1e
  * Hors charte : rouge #ff6b6b réservé aux messages d'erreur,
+ *               vert #4caf50 / gris #6b6b6b pour la pastille de statut,
  *               gris neutres pour les bordures et l'état désactivé.
  */
 
@@ -98,8 +99,142 @@ QPushButton#registerButton:disabled {
     color: #81a4d0;
 }
 
-/* ---------- Fenêtre principale (provisoire, phase 3) ---------- */
+/* ---------- Fenêtre principale ---------- */
 
-#userLabel {
-    font-size: 14pt;
+QSplitter::handle {
+    background-color: #333333;
+    width: 1px;
+}
+
+#sidebar {
+    background-color: #1e1e1e;
+}
+
+#sidebar QLabel, #profileBar, #contactRow, #contactRow QLabel {
+    background-color: transparent;
+}
+
+#sectionTitle {
+    color: #81a4d0;
+    font-size: 8pt;
+    font-weight: bold;
+    padding: 4px 2px;
+}
+
+#sidebarMessage[kind="error"] {
+    color: #ff6b6b;
+}
+
+#sidebarMessage[kind="info"] {
+    color: #81a4d0;
+}
+
+/* Listes : contacts et résultats de recherche. */
+QListWidget {
+    background-color: transparent;
+    border: none;
+    outline: none;
+}
+
+QListWidget::item {
+    border-radius: 6px;
+    color: #ffffff;
+}
+
+QListWidget::item:hover {
+    background-color: #2a2a2a;
+}
+
+QListWidget::item:selected {
+    background-color: #3978bb;
+}
+
+#searchResults {
+    background-color: #010101;
+    border: 1px solid #333333;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+#searchResults::item {
+    padding: 6px;
+}
+
+#contactList {
+    padding: 4px 8px;
+}
+
+#contactName {
+    font-weight: bold;
+}
+
+#statusText, #chatStatus {
+    color: #81a4d0;
+    font-size: 9pt;
+}
+
+#profileBar {
+    border-top: 1px solid #333333;
+}
+
+#profileName {
+    font-weight: bold;
+}
+
+QPushButton#logoutButton {
+    background-color: transparent;
+    border: 1px solid #81a4d0;
+    color: #81a4d0;
+    padding: 6px 10px;
+}
+
+QPushButton#logoutButton:hover {
+    background-color: #81a4d0;
+    color: #010101;
+}
+
+/* Partie droite : discussion. */
+#chatHeader {
+    background-color: #1e1e1e;
+    border-bottom: 1px solid #333333;
+}
+
+#chatHeader QLabel {
+    background-color: transparent;
+}
+
+#chatTitle {
+    font-size: 12pt;
+    font-weight: bold;
+}
+
+#chatPlaceholder {
+    color: #81a4d0;
+}
+
+/* ---------- Éléments colorés posés dans des zones transparentes ----------
+ * Placés en dernier et préfixés par QLabel : ils doivent l'emporter sur les
+ * règles « QLabel transparent » des zones qui les contiennent
+ * (#sidebar QLabel, #contactRow QLabel, #chatHeader QLabel). */
+
+/* Avatar rond à initiale. */
+QLabel#avatar {
+    background-color: #3978bb;
+    color: #ffffff;
+    /* Liseré couleur panneau : invisible sur #1e1e1e, il détache l'avatar
+       du fond bleu d'une ligne sélectionnée. */
+    border: 2px solid #1e1e1e;
+    border-radius: 18px;
+    font-weight: bold;
+    font-size: 12pt;
+}
+
+/* Pastille de statut. */
+QLabel#statusDot {
+    border-radius: 5px;
+    background-color: #6b6b6b;
+}
+
+QLabel#statusDot[online="true"] {
+    background-color: #4caf50;
 }

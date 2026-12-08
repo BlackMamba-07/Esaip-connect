@@ -95,6 +95,87 @@ std::optional<Database::UserRecord> Database::findUser(const QString &pseudo)
     return user;
 }
 
+QStringList Database::searchUsers(const QString &text, const QString &excludePseudo, int limit)
+{
+    // Dans un motif LIKE, % et _ sont des jokers. Le caractère _ est permis
+    // dans un pseudo : on les échappe pour qu'ils soient cherchés tels quels.
+    QString pattern = text;
+    pattern.replace('\\', QStringLiteral("\\\\"))
+        .replace('%', QStringLiteral("\\%"))
+        .replace('_', QStringLiteral("\\_"));
+
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral(
+        "SELECT pseudo FROM users WHERE pseudo LIKE ? ESCAPE '\\' AND pseudo <> ? "
+        "ORDER BY pseudo COLLATE NOCASE LIMIT ?"));
+    query.addBindValue(QStringLiteral("%%1%").arg(pattern));
+    query.addBindValue(excludePseudo);
+    query.addBindValue(limit);
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return {};
+    }
+    return pseudoList(query);
+}
+
+bool Database::contactExists(qint64 userId, qint64 contactId)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral("SELECT 1 FROM contacts WHERE user_id = ? AND contact_id = ?"));
+    query.addBindValue(userId);
+    query.addBindValue(contactId);
+    return query.exec() && query.next();
+}
+
+bool Database::insertContact(qint64 userId, qint64 contactId)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral("INSERT INTO contacts (user_id, contact_id) VALUES (?, ?)"));
+    query.addBindValue(userId);
+    query.addBindValue(contactId);
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+QStringList Database::contactsOf(qint64 userId)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral(
+        "SELECT u.pseudo FROM contacts c JOIN users u ON u.id = c.contact_id "
+        "WHERE c.user_id = ? ORDER BY u.pseudo COLLATE NOCASE"));
+    query.addBindValue(userId);
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return {};
+    }
+    return pseudoList(query);
+}
+
+QStringList Database::watchersOf(qint64 userId)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral(
+        "SELECT u.pseudo FROM contacts c JOIN users u ON u.id = c.user_id "
+        "WHERE c.contact_id = ? ORDER BY u.pseudo COLLATE NOCASE"));
+    query.addBindValue(userId);
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return {};
+    }
+    return pseudoList(query);
+}
+
+QStringList Database::pseudoList(QSqlQuery &query)
+{
+    QStringList pseudos;
+    while (query.next())
+        pseudos.append(query.value(0).toString());
+    return pseudos;
+}
+
 bool Database::exec(const QString &sql)
 {
     QSqlQuery query(m_db);

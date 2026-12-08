@@ -74,6 +74,21 @@ void NetworkClient::login(const QString &pseudo, const QString &password)
     send(loginRequest(pseudo, password));
 }
 
+void NetworkClient::search(const QString &text)
+{
+    send(searchRequest(text));
+}
+
+void NetworkClient::addContact(const QString &pseudo)
+{
+    send(addContactRequest(pseudo));
+}
+
+void NetworkClient::requestContacts()
+{
+    send(contactsRequest());
+}
+
 void NetworkClient::onConnected()
 {
     m_connectTimer->stop();
@@ -103,8 +118,14 @@ void NetworkClient::dispatch(const QJsonObject &message)
         emit requestFailed(message.value("request").toString(),
                            message.value("code").toString(),
                            message.value("message").toString());
+    } else if (type == Type::SearchResult) {
+        emit searchResultReceived(toStringList(message.value("users")));
+    } else if (type == Type::Contacts) {
+        emit contactsReceived(parseContactList(message));
+    } else if (type == Type::Status && hasString(message, "pseudo")) {
+        emit statusChanged(message.value("pseudo").toString(), message.value("online").toBool());
     }
-    // Contacts, statuts, messages et salons : phases 4 à 6.
+    // Messages et salons : phases 5 et 6.
 }
 
 void NetworkClient::onDisconnected()

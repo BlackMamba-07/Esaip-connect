@@ -133,6 +133,22 @@ private slots:
                  json(R"({"type":"room_msg","room":"reseau","from":"alice","text":"Bonjour","time":"2026-12-02T14:06:00Z"})"));
     }
 
+    void parseListsFromServer()
+    {
+        const QJsonObject contacts = transmit(contactList({{"bob", true}, {"carol", false}}));
+        const QList<ContactInfo> parsed = parseContactList(contacts);
+        QCOMPARE(parsed.size(), 2);
+        QCOMPARE(parsed[0].pseudo, QStringLiteral("bob"));
+        QVERIFY(parsed[0].online);
+        QVERIFY(!parsed[1].online);
+
+        QCOMPARE(toStringList(transmit(searchResult({"bob", "boris"})).value("users")),
+                 (QStringList{"bob", "boris"}));
+        // Éléments invalides ignorés plutôt que de planter.
+        QCOMPARE(toStringList(json(R"({"u":["a",1,null,"b"]})").value("u")), (QStringList{"a", "b"}));
+        QCOMPARE(parseContactList(json(R"({"type":"contacts","list":[{"online":true},5]})")).size(), 0);
+    }
+
     void timeIsAlwaysUtc()
     {
         // 15h05 à Paris (UTC+1 en décembre) = 14h05 UTC.

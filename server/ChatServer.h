@@ -6,6 +6,8 @@
 #include <QTcpServer>
 
 #include "AuthService.h"
+#include "ContactService.h"
+#include "Protocol.h"
 
 class ClientSession;
 class Database;
@@ -23,12 +25,19 @@ public:
     bool start(quint16 port, const QHostAddress &address = QHostAddress::Any);
 
     AuthService &auth();
+    ContactService &contacts();
 
     // Faux si ce compte a déjà une session active (une seule par compte).
     bool setOnline(ClientSession *session, const QString &pseudo);
     bool isOnline(const QString &pseudo) const;
     int onlineCount() const;
     int sessionCount() const;
+
+    // Contacts de cet utilisateur, chacun avec son statut actuel.
+    QList<Protocol::ContactInfo> contactListFor(const QString &pseudo);
+
+    // Envoie {"type":"status"} à ceux qui ont ce pseudo en contact et sont en ligne.
+    void notifyStatus(const QString &pseudo, bool online);
 
 private slots:
     void onNewConnection();
@@ -39,6 +48,7 @@ private:
     static QString key(const QString &pseudo);
 
     AuthService m_auth;
+    ContactService m_contacts;
     QHash<QString, ClientSession *> m_online;
     int m_sessionCount = 0;
 };

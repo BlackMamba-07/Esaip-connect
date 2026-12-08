@@ -3,6 +3,7 @@ add_library(esaip_server_core STATIC
     ChatServer.h ChatServer.cpp
     ClientSession.h ClientSession.cpp
     AuthService.h AuthService.cpp
+    ContactService.h ContactService.cpp
     Database.h Database.cpp
     PasswordHasher.h PasswordHasher.cpp
 )

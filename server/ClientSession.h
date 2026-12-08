@@ -36,6 +36,9 @@ private:
     void handle(const QJsonObject &message);
     void handleRegister(const QJsonObject &message);
     void handleLogin(const QJsonObject &message);
+    void handleSearch(const QJsonObject &message);
+    void handleAddContact(const QJsonObject &message);
+    void sendContactList();
     void sendError(const QString &request, const QString &code);
     void close();
 

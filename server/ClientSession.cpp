@@ -91,8 +91,14 @@ void ClientSession::handle(const QJsonObject &message)
         return;
     }
 
-    // Les autres demandes (contacts, messages, salons) arrivent aux phases 4 à 6.
-    sendError(type, ErrorCode::BadFormat);
+    if (type == Type::Search)
+        handleSearch(message);
+    else if (type == Type::AddContact)
+        handleAddContact(message);
+    else if (type == Type::Contacts)
+        sendContactList();
+    else
+        sendError(type, ErrorCode::BadFormat); // messages et salons : phases 5 et 6
 }
 
 void ClientSession::handleRegister(const QJsonObject &message)
@@ -135,6 +141,39 @@ void ClientSession::handleLogin(const QJsonObject &message)
     m_authenticated = true;
     qInfo().noquote() << m_pseudo << "connecté depuis" << peerAddress();
     send(okReply(Type::Login));
+    // Comme sur la figure 4 : liste des contacts avec leur statut, puis
+    // annonce « en ligne » à ceux qui ont ce compte dans leurs contacts.
+    sendContactList();
+    m_server->notifyStatus(m_pseudo, true);
+}
+
+void ClientSession::handleSearch(const QJsonObject &message)
+{
+    if (!hasString(message, "query")) {
+        sendError(Type::Search, ErrorCode::BadFormat);
+        return;
+    }
+    send(searchResult(m_server->contacts().search(message.value("query").toString(), m_pseudo)));
+}
+
+void ClientSession::handleAddContact(const QJsonObject &message)
+{
+    if (!hasString(message, "pseudo")) {
+        sendError(Type::AddContact, ErrorCode::BadFormat);
+        return;
+    }
+    const QString error = m_server->contacts().add(m_pseudo, message.value("pseudo").toString());
+    if (!error.isEmpty()) {
+        sendError(Type::AddContact, error);
+        return;
+    }
+    send(okReply(Type::AddContact));
+    sendContactList(); // le client reçoit la liste à jour, avec le statut du nouveau contact
+}
+
+void ClientSession::sendContactList()
+{
+    send(contactList(m_server->contactListFor(m_pseudo)));
 }
 
 void ClientSession::sendError(const QString &request, const QString &code)

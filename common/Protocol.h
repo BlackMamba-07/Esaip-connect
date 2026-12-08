@@ -3,7 +3,9 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
+#include <QMetaType>
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
@@ -114,4 +116,15 @@ QJsonObject leaveEvent(const QString &room, const QString &pseudo);
 QJsonObject roomMessageEvent(const QString &room, const QString &from,
                              const QString &text, const QDateTime &time);
 
+// --- Lecture des listes reçues ---
+
+// Tableau JSON de chaînes -> QStringList (les éléments non textuels sont ignorés).
+QStringList toStringList(const QJsonValue &array);
+
+// Champ "list" d'un message {"type":"contacts"}.
+QList<ContactInfo> parseContactList(const QJsonObject &message);
+
 } // namespace Protocol
+
+// Permet de transporter une liste de contacts dans un signal Qt.
+Q_DECLARE_METATYPE(Protocol::ContactInfo)

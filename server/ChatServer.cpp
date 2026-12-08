@@ -7,6 +7,7 @@
 ChatServer::ChatServer(Database &database, QObject *parent)
     : QTcpServer(parent)
     , m_auth(database)
+    , m_contacts(database)
 {
     connect(this, &QTcpServer::newConnection, this, &ChatServer::onNewConnection);
 }
@@ -19,6 +20,28 @@ bool ChatServer::start(quint16 port, const QHostAddress &address)
 AuthService &ChatServer::auth()
 {
     return m_auth;
+}
+
+ContactService &ChatServer::contacts()
+{
+    return m_contacts;
+}
+
+QList<Protocol::ContactInfo> ChatServer::contactListFor(const QString &pseudo)
+{
+    QList<Protocol::ContactInfo> list;
+    for (const QString &contact : m_contacts.list(pseudo))
+        list.append({contact, isOnline(contact)});
+    return list;
+}
+
+void ChatServer::notifyStatus(const QString &pseudo, bool online)
+{
+    const QJsonObject event = Protocol::statusEvent(pseudo, online);
+    for (const QString &watcher : m_contacts.watchers(pseudo)) {
+        if (ClientSession *session = m_online.value(key(watcher)))
+            session->send(event);
+    }
 }
 
 bool ChatServer::setOnline(ClientSession *session, const QString &pseudo)
@@ -62,7 +85,7 @@ void ChatServer::onSessionClosed(ClientSession *session)
     if (session->isAuthenticated() && m_online.value(key(session->pseudo())) == session) {
         m_online.remove(key(session->pseudo()));
         qInfo().noquote() << session->pseudo() << "déconnecté";
-        // Phase 4 : prévenir les utilisateurs qui ont ce contact.
+        notifyStatus(session->pseudo(), false);
         // Phase 6 : retirer l'utilisateur de ses salons.
     } else {
         qInfo().noquote() << "Connexion fermée :" << session->peerAddress();

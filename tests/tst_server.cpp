@@ -269,6 +269,99 @@ private slots:
         QCOMPARE(client->receive(), okReply(Type::Login));
     }
 
+    // --- Phase 4 : recherche, contacts, statuts ---
+
+    // Connexion : ok, puis la liste des contacts (figure 4).
+    void loginSendsContactList()
+    {
+        auto client = connectClient();
+        QVERIFY(client);
+        QCOMPARE(registerAndLogin(*client, "alice"), okReply(Type::Login));
+        QCOMPARE(client->receive(), contactList({}));
+    }
+
+    void searchExcludesSelf()
+    {
+        auto client = connectClient();
+        QVERIFY(client);
+        for (const char *p : {"bob", "boris", "albert"}) {
+            client->send(registerRequest(p, "motdepasse"));
+            client->receive();
+        }
+        QCOMPARE(registerAndLogin(*client, "bobby"), okReply(Type::Login));
+        client->receive(); // liste des contacts
+        client->send(searchRequest("bo"));
+        QCOMPARE(client->receive(), searchResult({"bob", "boris"}));
+        client->send(searchRequest(""));
+        QCOMPARE(client->receive(), searchResult({}));
+    }
+
+    void addContactErrors()
+    {
+        auto client = connectClient();
+        QVERIFY(client);
+        client->send(registerRequest("bob", "motdepasse"));
+        client->receive();
+        QCOMPARE(registerAndLogin(*client, "alice"), okReply(Type::Login));
+        client->receive();
+
+        client->send(addContactRequest("inconnu"));
+        QCOMPARE(client->receive(), errorReply(Type::AddContact, ErrorCode::UserNotFound));
+        client->send(addContactRequest("ALICE"));
+        QCOMPARE(client->receive(), errorReply(Type::AddContact, ErrorCode::SelfContact));
+        client->send(addContactRequest("bob"));
+        QCOMPARE(client->receive(), okReply(Type::AddContact));
+        QCOMPARE(client->receive(), contactList({{"bob", false}}));
+        client->send(addContactRequest("Bob"));
+        QCOMPARE(client->receive(), errorReply(Type::AddContact, ErrorCode::ContactExists));
+        client->send(contactsRequest());
+        QCOMPARE(client->receive(), contactList({{"bob", false}}));
+    }
+
+    // Critère de fin de phase 4 : statut mis à jour entre deux clients.
+    // Alice a Bob en contact ; Bob se connecte puis coupe brutalement.
+    void statusUpdatedBetweenTwoClients()
+    {
+        auto alice = connectClient();
+        auto bob = connectClient();
+        QVERIFY(alice && bob);
+        bob->send(registerRequest("bob", "motdepasse"));
+        QCOMPARE(bob->receive(), okReply(Type::Register));
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+        alice->send(addContactRequest("bob"));
+        alice->receive();
+        QCOMPARE(alice->receive(), contactList({{"bob", false}}));
+
+        bob->send(loginRequest("bob", "motdepasse"));
+        QCOMPARE(bob->receive(), okReply(Type::Login));
+        QCOMPARE(alice->receive(), statusEvent("bob", true));
+
+        bob->abort(); // fermeture brutale
+        QCOMPARE(alice->receive(), statusEvent("bob", false));
+    }
+
+    // Relation à sens unique : Bob n'a pas Alice en contact, il n'est pas prévenu.
+    void statusOnlySentToWatchers()
+    {
+        auto alice = connectClient();
+        auto bob = connectClient();
+        QVERIFY(alice && bob);
+        QCOMPARE(registerAndLogin(*bob, "bob"), okReply(Type::Login));
+        bob->receive();
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+        alice->send(addContactRequest("bob"));
+        alice->receive();
+        QCOMPARE(alice->receive(), contactList({{"bob", true}})); // statut à jour à l'ajout
+
+        alice->send(quitRequest());
+        QVERIFY(alice->waitDisconnected());
+        bob->send(contactsRequest());
+        // Le prochain message de Bob est sa réponse, pas un statut d'Alice.
+        QCOMPARE(bob->receive(), contactList({}));
+    }
+
     // Critère de recette : au moins 10 clients connectés simultanément.
     void tenClientsAtOnce()
     {
