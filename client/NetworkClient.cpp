@@ -1,0 +1,154 @@
+#include "NetworkClient.h"
+
+#include <QTcpSocket>
+#include <QTimer>
+
+#include "Protocol.h"
+
+using namespace Protocol;
+
+NetworkClient::NetworkClient(QObject *parent)
+    : QObject(parent)
+    , m_socket(new QTcpSocket(this))
+    , m_connectTimer(new QTimer(this))
+{
+    m_connectTimer->setSingleShot(true);
+    m_connectTimer->setInterval(ConnectTimeoutMs);
+
+    connect(m_socket, &QTcpSocket::connected, this, &NetworkClient::onConnected);
+    connect(m_socket, &QTcpSocket::readyRead, this, &NetworkClient::onReadyRead);
+    connect(m_socket, &QTcpSocket::disconnected, this, &NetworkClient::onDisconnected);
+    connect(m_socket, &QTcpSocket::errorOccurred, this, &NetworkClient::onErrorOccurred);
+    connect(m_connectTimer, &QTimer::timeout, this, &NetworkClient::onConnectTimeout);
+}
+
+void NetworkClient::connectToServer(const QString &host, quint16 port)
+{
+    // Repartir d'un état propre, sans annoncer la fin de l'ancienne connexion.
+    m_wasConnected = false;
+    m_socket->abort();
+    m_buffer.clear();
+
+    m_host = host;
+    m_port = port;
+    m_connecting = true;
+    m_connectTimer->start();
+    m_socket->connectToHost(host, port);
+}
+
+void NetworkClient::disconnectFromServer()
+{
+    if (isConnected()) {
+        send(quitRequest());
+        m_socket->disconnectFromHost(); // envoie d'abord ce qui reste en attente
+    } else {
+        m_connecting = false;
+        m_connectTimer->stop();
+        m_socket->abort();
+    }
+}
+
+bool NetworkClient::isConnected() const
+{
+    return m_socket->state() == QAbstractSocket::ConnectedState;
+}
+
+bool NetworkClient::isConnectedTo(const QString &host, quint16 port) const
+{
+    return isConnected() && m_host == host && m_port == port;
+}
+
+void NetworkClient::send(const QJsonObject &message)
+{
+    if (isConnected())
+        m_socket->write(encode(message));
+}
+
+void NetworkClient::registerAccount(const QString &pseudo, const QString &password)
+{
+    send(registerRequest(pseudo, password));
+}
+
+void NetworkClient::login(const QString &pseudo, const QString &password)
+{
+    send(loginRequest(pseudo, password));
+}
+
+void NetworkClient::onConnected()
+{
+    m_connectTimer->stop();
+    m_connecting = false;
+    m_wasConnected = true;
+    emit connected();
+}
+
+void NetworkClient::onReadyRead()
+{
+    m_buffer.append(m_socket->readAll());
+    for (const QByteArray &line : m_buffer.takeLines()) {
+        // Un message illisible du serveur est ignoré plutôt que de tout couper.
+        if (const std::optional<QJsonObject> message = decode(line))
+            dispatch(*message);
+    }
+    if (m_buffer.hasOverflow())
+        m_socket->abort(); // serveur défaillant : on coupe, disconnected() suivra
+}
+
+void NetworkClient::dispatch(const QJsonObject &message)
+{
+    const QString type = message.value("type").toString();
+    if (type == Type::Ok) {
+        emit requestSucceeded(message.value("request").toString());
+    } else if (type == Type::Error) {
+        emit requestFailed(message.value("request").toString(),
+                           message.value("code").toString(),
+                           message.value("message").toString());
+    }
+    // Contacts, statuts, messages et salons : phases 4 à 6.
+}
+
+void NetworkClient::onDisconnected()
+{
+    if (!m_wasConnected)
+        return;
+    m_wasConnected = false;
+    emit disconnected();
+}
+
+void NetworkClient::onErrorOccurred(QAbstractSocket::SocketError error)
+{
+    // Une fois connecté, une erreur (coupure...) est suivie de disconnected().
+    if (m_connecting)
+        failConnection(describe(error));
+}
+
+void NetworkClient::onConnectTimeout()
+{
+    if (!m_connecting)
+        return;
+    failConnection(QStringLiteral("Le serveur ne répond pas. Vérifiez l'adresse et que le serveur est lancé."));
+    m_socket->abort();
+}
+
+void NetworkClient::failConnection(const QString &reason)
+{
+    m_connecting = false;
+    m_connectTimer->stop();
+    emit connectionFailed(reason);
+}
+
+QString NetworkClient::describe(QAbstractSocket::SocketError error)
+{
+    switch (error) {
+    case QAbstractSocket::ConnectionRefusedError:
+        return QStringLiteral("Serveur injoignable : connexion refusée. Vérifiez le port et que le serveur est lancé.");
+    case QAbstractSocket::HostNotFoundError:
+        return QStringLiteral("Adresse du serveur introuvable.");
+    case QAbstractSocket::NetworkError:
+        return QStringLiteral("Réseau inaccessible.");
+    case QAbstractSocket::SocketTimeoutError:
+        return QStringLiteral("Le serveur ne répond pas.");
+    default:
+        return QStringLiteral("Connexion impossible au serveur.");
+    }
+}

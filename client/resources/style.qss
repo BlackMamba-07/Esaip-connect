@@ -4,9 +4,102 @@
  * Secondaire  #81a4d0 : survol, noms, heures, icônes
  * Tertiaire   #010101 : fond
  * Texte       #ffffff ; panneaux et bulles reçues #1e1e1e
+ * Hors charte : rouge #ff6b6b réservé aux messages d'erreur,
+ *               gris neutres pour les bordures et l'état désactivé.
  */
 
 QWidget {
     background-color: #010101;
     color: #ffffff;
+    font-size: 10pt;
+}
+
+/* ---------- Champs de saisie ---------- */
+
+QLineEdit, QSpinBox {
+    background-color: #010101;
+    border: 1px solid #333333;
+    border-radius: 6px;
+    padding: 7px 9px;
+    color: #ffffff;
+    selection-background-color: #3978bb;
+}
+
+QLineEdit:focus, QSpinBox:focus {
+    border-color: #3978bb;
+}
+
+QLineEdit:disabled, QSpinBox:disabled {
+    color: #777777;
+}
+
+/* ---------- Boutons ---------- */
+
+QPushButton {
+    background-color: #3978bb;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 16px;
+    font-weight: bold;
+}
+
+QPushButton:hover {
+    background-color: #81a4d0;
+}
+
+QPushButton:disabled {
+    background-color: #2a2a2a;
+    color: #777777;
+}
+
+/* Bouton secondaire : contour seulement. */
+QPushButton#registerButton {
+    background-color: transparent;
+    border: 1px solid #81a4d0;
+    color: #81a4d0;
+}
+
+QPushButton#registerButton:hover {
+    background-color: #81a4d0;
+    color: #010101;
+}
+
+QPushButton#registerButton:disabled {
+    border-color: #333333;
+    color: #777777;
+}
+
+/* ---------- Écran de connexion ---------- */
+
+#loginCard {
+    background-color: #1e1e1e;
+    border-radius: 12px;
+}
+
+#loginCard QLabel {
+    background-color: transparent;
+}
+
+#appTitle {
+    font-size: 22pt;
+    font-weight: bold;
+}
+
+#appSubtitle, #fieldLabel {
+    color: #81a4d0;
+}
+
+#messageLabel[kind="error"] {
+    color: #ff6b6b;
+}
+
+#messageLabel[kind="info"] {
+    color: #81a4d0;
+}
+
+/* ---------- Fenêtre principale (provisoire, phase 3) ---------- */
+
+#userLabel {
+    font-size: 14pt;
 }

@@ -69,7 +69,7 @@ Lancé depuis Git Bash, définir d'abord `QT_FORCE_STDERR_LOGGING=1` pour voir c
 - [x] Phase 0 : squelette CMake, 3 cibles
 - [x] Phase 1 : protocole, LineBuffer, validation
 - [x] Phase 2 : serveur, base, inscription / connexion
-- [ ] Phase 3 : écran de connexion
+- [x] Phase 3 : écran de connexion
 - [ ] Phase 4 : fenêtre principale, contacts, statuts
 - [ ] Phase 5 : messages privés
 - [ ] Phase 6 : salons

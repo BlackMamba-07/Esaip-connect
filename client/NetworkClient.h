@@ -1,0 +1,67 @@
+#pragma once
+
+#include <QAbstractSocket>
+#include <QJsonObject>
+#include <QObject>
+#include <QString>
+
+#include "LineBuffer.h"
+
+class QTcpSocket;
+class QTimer;
+
+// Côté client du réseau : possède le socket, envoie les requêtes et
+// transforme chaque message reçu en signal typé pour l'interface.
+// Tout est asynchrone (aucun waitFor...) : l'interface ne gèle jamais.
+class NetworkClient : public QObject
+{
+    Q_OBJECT
+
+public:
+    static constexpr int ConnectTimeoutMs = 5000;
+
+    explicit NetworkClient(QObject *parent = nullptr);
+
+    // Ferme toute connexion existante puis se connecte. Résultat annoncé par
+    // le signal connected() ou connectionFailed().
+    void connectToServer(const QString &host, quint16 port);
+
+    // Déconnexion propre : envoie "quit" puis ferme.
+    void disconnectFromServer();
+
+    bool isConnected() const;
+    bool isConnectedTo(const QString &host, quint16 port) const;
+
+    void send(const QJsonObject &message);
+    void registerAccount(const QString &pseudo, const QString &password);
+    void login(const QString &pseudo, const QString &password);
+
+signals:
+    void connected();
+    void connectionFailed(const QString &reason);
+    // Fin d'une connexion qui avait réussi (quit, serveur arrêté, coupure).
+    void disconnected();
+
+    void requestSucceeded(const QString &request);
+    void requestFailed(const QString &request, const QString &code, const QString &message);
+
+private slots:
+    void onConnected();
+    void onReadyRead();
+    void onDisconnected();
+    void onErrorOccurred(QAbstractSocket::SocketError error);
+    void onConnectTimeout();
+
+private:
+    void dispatch(const QJsonObject &message);
+    void failConnection(const QString &reason);
+    static QString describe(QAbstractSocket::SocketError error);
+
+    QTcpSocket *m_socket;
+    QTimer *m_connectTimer;
+    LineBuffer m_buffer;
+    QString m_host;
+    quint16 m_port = 0;
+    bool m_connecting = false;
+    bool m_wasConnected = false;
+};

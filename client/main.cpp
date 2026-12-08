@@ -1,7 +1,9 @@
 #include <QApplication>
 #include <QFile>
-#include <QWidget>
 
+#include "LoginWindow.h"
+#include "MainWindow.h"
+#include "NetworkClient.h"
 #include "Protocol.h"
 
 int main(int argc, char *argv[])
@@ -14,11 +16,42 @@ int main(int argc, char *argv[])
     if (styleFile.open(QIODevice::ReadOnly | QIODevice::Text))
         app.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
 
-    // Fenêtre provisoire : remplacée par LoginWindow en phase 3.
-    QWidget window;
-    window.setWindowTitle(Protocol::applicationName());
-    window.setMinimumSize(800, 550);
-    window.show();
+    NetworkClient client;
+    LoginWindow loginWindow(&client);
+    MainWindow mainWindow;
 
+    // Connexion réussie : on passe à la fenêtre principale.
+    QObject::connect(&loginWindow, &LoginWindow::loggedIn, [&](const QString &pseudo) {
+        mainWindow.setCurrentUser(pseudo);
+        mainWindow.show();
+        loginWindow.hide();
+    });
+
+    // Déconnexion volontaire : retour à l'écran de connexion.
+    QObject::connect(&mainWindow, &MainWindow::logoutRequested, [&] {
+        mainWindow.hide();
+        loginWindow.reset();
+        loginWindow.showInfo(QStringLiteral("Vous êtes déconnecté."));
+        loginWindow.show();
+        client.disconnectFromServer();
+    });
+
+    // Coupure inattendue pendant la session : retour à l'écran de connexion
+    // avec un message clair. (Après une déconnexion volontaire, la fenêtre
+    // principale est déjà cachée : rien à faire.)
+    QObject::connect(&client, &NetworkClient::disconnected, [&] {
+        if (!mainWindow.isVisible())
+            return;
+        mainWindow.hide();
+        loginWindow.reset();
+        loginWindow.showError(QStringLiteral(
+            "Connexion au serveur perdue. Vérifiez que le serveur est lancé, puis reconnectez-vous."));
+        loginWindow.show();
+    });
+
+    // Fermeture de l'application : on prévient le serveur proprement.
+    QObject::connect(&app, &QApplication::aboutToQuit, &client, &NetworkClient::disconnectFromServer);
+
+    loginWindow.show();
     return app.exec();
 }
