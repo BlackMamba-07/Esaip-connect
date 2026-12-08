@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -328,6 +329,105 @@ private slots:
         QCOMPARE(status->text(), QStringLiteral("En ligne"));
         bob.reset();
         QTRY_COMPARE_WITH_TIMEOUT(status->text(), QStringLiteral("Hors ligne"), TimeoutMs);
+    }
+
+    // --- Phase 6 : salons ---
+
+    // Trois fenêtres dans un salon : /join, bouton « Rejoindre un salon »,
+    // nom en majuscules ; un message arrive chez tous, avec le nom de l'expéditeur.
+    void threeClientsChatInRoom()
+    {
+        User alice;
+        User bob;
+        User carol;
+        QVERIFY(signIn(alice, port(), "alice"));
+        QVERIFY(signIn(bob, port(), "bob"));
+        QVERIFY(signIn(carol, port(), "carol"));
+
+        typeAndSend(alice, "/join reseau");
+        QTRY_COMPARE_WITH_TIMEOUT(alice.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+        QCOMPARE(alice.child<QLabel>("chatTitle")->text(), QStringLiteral("#reseau"));
+        QVERIFY(alice.child<QPushButton>("leaveRoomButton")->isVisible());
+
+        // Bob passe par le bouton : la boîte de dialogue est remplie puis validée.
+        QTimer::singleShot(0, [] {
+            auto *dialog = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            dialog->setTextValue("reseau");
+            dialog->accept();
+        });
+        QTest::mouseClick(bob.child<QPushButton>("joinRoomButton"), Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(bob.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+
+        typeAndSend(carol, "/join RESEAU");
+        QTRY_COMPARE_WITH_TIMEOUT(carol.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+
+        // L'en-tête d'Alice suit les arrivées.
+        auto *status = alice.child<QLabel>("chatStatus");
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(), QStringLiteral("3 membres : alice, bob, carol"), TimeoutMs);
+
+        typeAndSend(bob, "Bonjour le salon");
+        for (User *u : {&alice, &bob, &carol})
+            QTRY_COMPARE_WITH_TIMEOUT(bubbles(*u).size(), 1, TimeoutMs);
+        QVERIFY(bubbles(bob).first()->isOutgoing());
+        QVERIFY(!bubbles(alice).first()->isOutgoing());
+        // Bulle reçue dans un salon : le nom de l'expéditeur est affiché.
+        auto *sender = bubbles(alice).first()->findChild<QLabel *>("bubbleSender");
+        QVERIFY(sender);
+        QCOMPARE(sender->text(), QStringLiteral("bob"));
+        QVERIFY(!bubbles(bob).first()->findChild<QLabel *>("bubbleSender"));
+    }
+
+    // Quitter : la ligne disparaît chez celui qui part, les autres voient le départ.
+    void leaveRoomButton()
+    {
+        User alice;
+        User bob;
+        QVERIFY(signIn(alice, port(), "alice"));
+        QVERIFY(signIn(bob, port(), "bob"));
+        typeAndSend(alice, "/join reseau");
+        QTRY_COMPARE_WITH_TIMEOUT(alice.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+        typeAndSend(bob, "/join reseau");
+        auto *status = alice.child<QLabel>("chatStatus");
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(), QStringLiteral("2 membres : alice, bob"), TimeoutMs);
+        QTRY_COMPARE_WITH_TIMEOUT(bob.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+
+        QTest::mouseClick(bob.child<QPushButton>("leaveRoomButton"), Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(!bob.contacts()->contains("#reseau"), TimeoutMs);
+        QVERIFY(bob.child<QWidget>("chatHeader")->isHidden()); // retour à l'écran d'accueil
+        QTRY_COMPARE_WITH_TIMEOUT(status->text(), QStringLiteral("1 membre : alice"), TimeoutMs);
+    }
+
+    // Message reçu dans un salon non affiché : compteur de non-lus et aperçu.
+    void roomUnreadAndPreview()
+    {
+        User alice;
+        User bob;
+        QVERIFY(signIn(alice, port(), "alice"));
+        QVERIFY(signIn(bob, port(), "bob"));
+        QVERIFY(addContactThroughUi(alice, "bo", "bob"));
+        typeAndSend(alice, "/join reseau");
+        QTRY_COMPARE_WITH_TIMEOUT(alice.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+        typeAndSend(bob, "/join reseau");
+        QTRY_COMPARE_WITH_TIMEOUT(bob.contacts()->currentPseudo(), QStringLiteral("#reseau"), TimeoutMs);
+        QTRY_COMPARE_WITH_TIMEOUT(alice.child<QLabel>("chatStatus")->text(),
+                                  QStringLiteral("2 membres : alice, bob"), TimeoutMs);
+
+        alice.contacts()->select("bob"); // Alice regarde ailleurs
+        typeAndSend(bob, "Quelqu'un ?");
+        QTRY_COMPARE_WITH_TIMEOUT(alice.contacts()->unread("#reseau"), 1, TimeoutMs);
+        alice.contacts()->select("#reseau");
+        QCOMPARE(alice.contacts()->unread("#reseau"), 0);
+        QCOMPARE(bubbles(alice).size(), 1);
+    }
+
+    void invalidRoomNameShowsNotice()
+    {
+        User alice;
+        QVERIFY(signIn(alice, port(), "alice"));
+        typeAndSend(alice, "/join x");
+        QCOMPARE(alice.child<QLabel>("chatNotice")->text(), errorMessage(ErrorCode::InvalidRoom));
+        QCOMPARE(alice.contacts()->count(), 0);
     }
 };
 

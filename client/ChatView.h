@@ -27,7 +27,11 @@ public:
     void appendMessage(const ChatMessage &message);
     void setStatusText(const QString &status);
     void clear();
+    // Place le curseur dans le champ de saisie (prêt pour /join, /msg...).
+    void focusInput();
     QString currentName() const;
+    // Vrai si la conversation affichée est un salon ("#reseau").
+    bool isRoom() const;
 
     // Message d'information ou d'erreur au-dessus du champ de saisie.
     void showNotice(const QString &text, bool error);
@@ -36,6 +40,8 @@ public:
 signals:
     // L'utilisateur a validé sa saisie (Entrée ou bouton Envoyer).
     void inputSubmitted(const QString &text);
+    // Bouton « Quitter le salon » de l'en-tête.
+    void leaveRoomRequested();
 
 private:
     void clearMessages();
@@ -49,6 +55,7 @@ private:
     Avatar *m_avatar;
     QLabel *m_title;
     QLabel *m_status;
+    QPushButton *m_leaveButton;
     QScrollArea *m_scrollArea;
     QVBoxLayout *m_messagesLayout;
     QLabel *m_placeholder;

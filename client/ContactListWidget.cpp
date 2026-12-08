@@ -15,6 +15,8 @@ constexpr int OnlineRole = Qt::UserRole + 1;
 constexpr int IsContactRole = Qt::UserRole + 2;
 constexpr int LastMessageRole = Qt::UserRole + 3;
 constexpr int UnreadRole = Qt::UserRole + 4;
+constexpr int IsRoomRole = Qt::UserRole + 5;
+constexpr int MemberCountRole = Qt::UserRole + 6;
 
 constexpr int PreviewWidth = 170; // largeur de l'aperçu du dernier message, en pixels
 
@@ -89,12 +91,13 @@ ContactListWidget::ContactListWidget(QWidget *parent)
 void ContactListWidget::setContacts(const QList<Protocol::ContactInfo> &contacts)
 {
     // On mémorise ce qui ne vient pas du serveur avant de reconstruire.
-    struct Kept { QString pseudo; QString lastMessage; int unread; bool isContact; };
+    struct Kept { QString pseudo; QString lastMessage; int unread; bool isRoom; int members; };
     QList<Kept> kept;
     for (int i = 0; i < count(); ++i) {
         const QListWidgetItem *it = item(i);
         kept.append({it->data(PseudoRole).toString(), it->data(LastMessageRole).toString(),
-                     it->data(UnreadRole).toInt(), it->data(IsContactRole).toBool()});
+                     it->data(UnreadRole).toInt(), it->data(IsRoomRole).toBool(),
+                     it->data(MemberCountRole).toInt()});
     }
     const QString selected = currentPseudo();
 
@@ -105,7 +108,8 @@ void ContactListWidget::setContacts(const QList<Protocol::ContactInfo> &contacts
     for (const Kept &k : kept) {
         QListWidgetItem *it = findItem(k.pseudo);
         if (!it)
-            it = createItem(k.pseudo, false, false); // conversation hors contacts
+            it = createItem(k.pseudo, false, false, k.isRoom); // salon ou hors contacts
+        it->setData(MemberCountRole, k.members);
         it->setData(LastMessageRole, k.lastMessage);
         it->setData(UnreadRole, k.unread);
         refreshRow(it);
@@ -119,6 +123,25 @@ void ContactListWidget::addConversation(const QString &pseudo)
 {
     if (!findItem(pseudo))
         createItem(pseudo, false, false);
+}
+
+void ContactListWidget::addRoom(const QString &name)
+{
+    if (!findItem(name))
+        createItem(name, false, false, true);
+}
+
+void ContactListWidget::setMemberCount(const QString &name, int count)
+{
+    if (QListWidgetItem *it = findItem(name)) {
+        it->setData(MemberCountRole, count);
+        refreshRow(it);
+    }
+}
+
+void ContactListWidget::removeEntry(const QString &name)
+{
+    delete findItem(name); // QListWidget retire la ligne et son widget
 }
 
 void ContactListWidget::setOnline(const QString &pseudo, bool online)
@@ -166,6 +189,10 @@ int ContactListWidget::unread(const QString &pseudo) const
 QString ContactListWidget::statusText(const QString &pseudo) const
 {
     const QListWidgetItem *it = findItem(pseudo);
+    if (it && it->data(IsRoomRole).toBool()) {
+        const int members = it->data(MemberCountRole).toInt();
+        return members > 1 ? QStringLiteral("%1 membres").arg(members) : QStringLiteral("1 membre");
+    }
     if (!it || !it->data(IsContactRole).toBool())
         return QStringLiteral("Hors de vos contacts");
     return it->data(OnlineRole).toBool() ? QStringLiteral("En ligne") : QStringLiteral("Hors ligne");
@@ -195,10 +222,13 @@ QListWidgetItem *ContactListWidget::findItem(const QString &pseudo) const
     return nullptr;
 }
 
-QListWidgetItem *ContactListWidget::createItem(const QString &pseudo, bool isContact, bool online)
+QListWidgetItem *ContactListWidget::createItem(const QString &pseudo, bool isContact, bool online,
+                                               bool isRoom)
 {
     auto *it = new QListWidgetItem(this);
     it->setData(PseudoRole, pseudo);
+    it->setData(IsRoomRole, isRoom);
+    it->setData(MemberCountRole, 1);
     it->setData(IsContactRole, isContact);
     it->setData(OnlineRole, online);
     it->setData(UnreadRole, 0);
@@ -217,7 +247,7 @@ void ContactListWidget::refreshRow(QListWidgetItem *it)
     auto *badge = row->findChild<QLabel *>("unreadBadge");
 
     const bool isContact = it->data(IsContactRole).toBool();
-    dot->setVisible(isContact); // statut inconnu hors contacts
+    dot->setVisible(isContact); // statut inconnu hors contacts, sans objet pour un salon
     setStyleProperty(dot, "online", it->data(OnlineRole).toBool());
 
     // Sous le nom : le dernier message s'il y en a un, sinon le statut.

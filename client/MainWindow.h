@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QHash>
 #include <QMainWindow>
+#include <QStringList>
 
 #include "ConversationStore.h"
 #include "Protocol.h"
@@ -29,6 +31,9 @@ public:
     // Prépare la fenêtre pour une nouvelle session (vide tout).
     void setCurrentUser(const QString &pseudo);
 
+    // Demande à rejoindre un salon (bouton « Rejoindre un salon » ou /join).
+    void requestJoin(const QString &room);
+
 signals:
     void logoutRequested();
 
@@ -44,18 +49,28 @@ private slots:
     void onUnreadChanged(const QString &conversation, int count);
     void onRequestSucceeded(const QString &request);
     void onRequestFailed(const QString &request, const QString &code, const QString &message);
+    void onJoinRoomClicked();
+    void onRoomJoined(const QString &room, const QString &pseudo, const QStringList &members);
+    void onRoomLeft(const QString &room, const QString &pseudo);
+    void onLeaveRoomRequested();
 
 private:
     QWidget *createSidebar();
     void showSidebarMessage(const QString &text, const char *kind);
     void hideSearchResults();
     void sendPrivateMessage(const QString &to, const QString &text);
+    void sendRoomMessage(const QString &room, const QString &text);
+    // Texte sous le nom dans l'en-tête : statut d'un contact ou membres d'un salon.
+    QString headerStatus(const QString &name) const;
+    void refreshRoom(const QString &room);
+    bool isMe(const QString &pseudo) const;
 
     NetworkClient *m_client;
     ConversationStore m_store;
     QString m_pseudo;
     QString m_pendingContact;
     QString m_pendingOpen; // conversation à ouvrir à l'arrivée de l'écho d'un /msg
+    QHash<QString, QStringList> m_roomMembers; // salons rejoints -> membres
 
     QLineEdit *m_searchEdit;
     QTimer *m_searchTimer;

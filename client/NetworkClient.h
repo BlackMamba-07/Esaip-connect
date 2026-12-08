@@ -41,6 +41,9 @@ public:
     void addContact(const QString &pseudo);
     void requestContacts();
     void sendPrivateMessage(const QString &to, const QString &text);
+    void joinRoom(const QString &room);
+    void leaveRoom(const QString &room);
+    void sendRoomMessage(const QString &room, const QString &text);
 
 signals:
     void connected();
@@ -57,6 +60,11 @@ signals:
     // Message reçu, ou écho d'un message qu'on a envoyé (time en UTC).
     void privateMessageReceived(const QString &from, const QString &to,
                                 const QString &text, const QDateTime &time);
+    // pseudo est entré dans le salon ; members : liste complète à jour.
+    void roomJoined(const QString &room, const QString &pseudo, const QStringList &members);
+    void roomLeft(const QString &room, const QString &pseudo);
+    void roomMessageReceived(const QString &room, const QString &from,
+                             const QString &text, const QDateTime &time);
 
 private slots:
     void onConnected();
@@ -68,6 +76,7 @@ private slots:
 private:
     void dispatch(const QJsonObject &message);
     void failConnection(const QString &reason);
+    static QDateTime readTime(const QJsonObject &message);
     static QString describe(QAbstractSocket::SocketError error);
 
     QTcpSocket *m_socket;

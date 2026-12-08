@@ -94,6 +94,21 @@ void NetworkClient::sendPrivateMessage(const QString &to, const QString &text)
     send(privateMessageRequest(to, text));
 }
 
+void NetworkClient::joinRoom(const QString &room)
+{
+    send(joinRequest(room));
+}
+
+void NetworkClient::leaveRoom(const QString &room)
+{
+    send(leaveRequest(room));
+}
+
+void NetworkClient::sendRoomMessage(const QString &room, const QString &text)
+{
+    send(roomMessageRequest(room, text));
+}
+
 void NetworkClient::onConnected()
 {
     m_connectTimer->stop();
@@ -131,13 +146,25 @@ void NetworkClient::dispatch(const QJsonObject &message)
         emit statusChanged(message.value("pseudo").toString(), message.value("online").toBool());
     } else if (type == Type::PrivateMsg && hasString(message, "from") && hasString(message, "to")
                && hasString(message, "text")) {
-        QDateTime time = parseTime(message.value("time").toString());
-        if (!time.isValid())
-            time = QDateTime::currentDateTimeUtc();
         emit privateMessageReceived(message.value("from").toString(), message.value("to").toString(),
-                                    message.value("text").toString(), time);
+                                    message.value("text").toString(), readTime(message));
+    } else if (type == Type::Join && hasString(message, "room") && hasString(message, "pseudo")) {
+        emit roomJoined(message.value("room").toString(), message.value("pseudo").toString(),
+                        toStringList(message.value("members")));
+    } else if (type == Type::Leave && hasString(message, "room") && hasString(message, "pseudo")) {
+        emit roomLeft(message.value("room").toString(), message.value("pseudo").toString());
+    } else if (type == Type::RoomMsg && hasString(message, "room") && hasString(message, "from")
+               && hasString(message, "text")) {
+        emit roomMessageReceived(message.value("room").toString(), message.value("from").toString(),
+                                 message.value("text").toString(), readTime(message));
     }
-    // Salons : phase 6.
+}
+
+QDateTime NetworkClient::readTime(const QJsonObject &message)
+{
+    // Heure fixée par le serveur ; à défaut, l'heure de réception.
+    const QDateTime time = parseTime(message.value("time").toString());
+    return time.isValid() ? time : QDateTime::currentDateTimeUtc();
 }
 
 void NetworkClient::onDisconnected()

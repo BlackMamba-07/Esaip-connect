@@ -27,6 +27,19 @@ ContactService &ChatServer::contacts()
     return m_contacts;
 }
 
+RoomManager &ChatServer::rooms()
+{
+    return m_rooms;
+}
+
+void ChatServer::sendToRoom(const QString &room, const QJsonObject &message)
+{
+    for (const QString &member : m_rooms.members(room)) {
+        if (ClientSession *session = m_online.value(key(member)))
+            session->send(message);
+    }
+}
+
 QList<Protocol::ContactInfo> ChatServer::contactListFor(const QString &pseudo)
 {
     QList<Protocol::ContactInfo> list;
@@ -91,7 +104,10 @@ void ChatServer::onSessionClosed(ClientSession *session)
         m_online.remove(key(session->pseudo()));
         qInfo().noquote() << session->pseudo() << "déconnecté";
         notifyStatus(session->pseudo(), false);
-        // Phase 6 : retirer l'utilisateur de ses salons.
+        // Il quitte ses salons ; les membres restants sont prévenus.
+        // Un salon devenu vide est supprimé par RoomManager.
+        for (const QString &room : m_rooms.leaveAll(session->pseudo()))
+            sendToRoom(room, Protocol::leaveEvent(room, session->pseudo()));
     } else {
         qInfo().noquote() << "Connexion fermée :" << session->peerAddress();
     }

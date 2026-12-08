@@ -34,6 +34,7 @@ ChatView::ChatView(QWidget *parent)
     , m_avatar(new Avatar)
     , m_title(new QLabel)
     , m_status(new QLabel)
+    , m_leaveButton(new QPushButton(QStringLiteral("Quitter le salon")))
     , m_scrollArea(new QScrollArea)
     , m_messagesLayout(nullptr)
     , m_placeholder(new QLabel)
@@ -46,6 +47,9 @@ ChatView::ChatView(QWidget *parent)
     m_title->setObjectName("chatTitle");
     m_title->setTextFormat(Qt::PlainText);
     m_status->setObjectName("chatStatus");
+    m_status->setTextFormat(Qt::PlainText); // liste des membres : pseudos des utilisateurs
+    m_leaveButton->setObjectName("leaveRoomButton");
+    connect(m_leaveButton, &QPushButton::clicked, this, &ChatView::leaveRoomRequested);
     m_placeholder->setObjectName("chatPlaceholder");
     m_placeholder->setAlignment(Qt::AlignCenter);
     m_notice->setObjectName("chatNotice");
@@ -56,7 +60,7 @@ ChatView::ChatView(QWidget *parent)
     m_input->setMaxLength(Validation::MessageMaxLength + 50); // place pour "/msg pseudo "
     m_sendButton->setObjectName("sendButton");
 
-    // En-tête : avatar, nom, statut.
+    // En-tête : avatar, nom, statut (ou membres d'un salon), bouton pour quitter un salon.
     auto *titles = new QVBoxLayout;
     titles->setSpacing(0);
     titles->addWidget(m_title);
@@ -65,6 +69,7 @@ ChatView::ChatView(QWidget *parent)
     headerLayout->setContentsMargins(16, 10, 16, 10);
     headerLayout->addWidget(m_avatar);
     headerLayout->addLayout(titles, 1);
+    headerLayout->addWidget(m_leaveButton);
 
     // Messages : un ressort en haut pousse les bulles vers le bas, comme
     // dans une messagerie classique.
@@ -112,6 +117,7 @@ void ChatView::showConversation(const QString &name, const QString &status,
     m_avatar->setPseudo(name);
     m_title->setText(name);
     setStatusText(status);
+    m_leaveButton->setVisible(isRoom());
     m_header->show();
     m_placeholder->hide();
     m_scrollArea->show();
@@ -126,8 +132,9 @@ void ChatView::showConversation(const QString &name, const QString &status,
 void ChatView::appendMessage(const ChatMessage &message)
 {
     addDateSeparatorIfNeeded(message.time);
-    // Insérée à la fin (le ressort reste en première position).
-    m_messagesLayout->addWidget(new MessageBubble(message));
+    // Insérée à la fin (le ressort reste en première position). Dans un salon,
+    // le nom de l'expéditeur est affiché au-dessus des messages reçus.
+    m_messagesLayout->addWidget(new MessageBubble(message, isRoom()));
 }
 
 void ChatView::setStatusText(const QString &status)
@@ -142,15 +149,26 @@ void ChatView::clear()
     m_header->hide();
     m_scrollArea->hide();
     m_placeholder->setText(QStringLiteral(
-        "Sélectionnez un contact pour discuter,\nou tapez /msg pseudo texte."));
+        "Sélectionnez un contact ou un salon pour discuter,\n"
+        "ou tapez /msg pseudo texte, /join salon."));
     m_placeholder->show();
     hideNotice();
     m_input->clear();
 }
 
+void ChatView::focusInput()
+{
+    m_input->setFocus();
+}
+
 QString ChatView::currentName() const
 {
     return m_name;
+}
+
+bool ChatView::isRoom() const
+{
+    return m_name.startsWith(QLatin1Char('#'));
 }
 
 void ChatView::showNotice(const QString &text, bool error)

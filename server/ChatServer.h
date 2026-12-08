@@ -8,6 +8,7 @@
 #include "AuthService.h"
 #include "ContactService.h"
 #include "Protocol.h"
+#include "RoomManager.h"
 
 class ClientSession;
 class Database;
@@ -26,6 +27,7 @@ public:
 
     AuthService &auth();
     ContactService &contacts();
+    RoomManager &rooms();
 
     // Faux si ce compte a déjà une session active (une seule par compte).
     bool setOnline(ClientSession *session, const QString &pseudo);
@@ -40,6 +42,9 @@ public:
     // Envoie {"type":"status"} à ceux qui ont ce pseudo en contact et sont en ligne.
     void notifyStatus(const QString &pseudo, bool online);
 
+    // Envoie un message à chaque membre (en ligne) d'un salon.
+    void sendToRoom(const QString &room, const QJsonObject &message);
+
 private slots:
     void onNewConnection();
     void onSessionClosed(ClientSession *session);
@@ -50,6 +55,7 @@ private:
 
     AuthService m_auth;
     ContactService m_contacts;
+    RoomManager m_rooms;
     QHash<QString, ClientSession *> m_online;
     int m_sessionCount = 0;
 };

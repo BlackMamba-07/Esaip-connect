@@ -16,16 +16,32 @@ QString ConversationStore::addPrivateMessage(const QString &from, const QString 
                                              const QString &text, const QDateTime &time)
 {
     const bool outgoing = from.compare(m_self, Qt::CaseInsensitive) == 0;
-    const QString other = outgoing ? to : from;
-    const QString key = keyFor(other);
+    return store(outgoing ? to : from, ChatMessage{from, text, time, outgoing});
+}
 
+QString ConversationStore::addRoomMessage(const QString &room, const QString &from,
+                                          const QString &text, const QDateTime &time)
+{
+    const bool outgoing = from.compare(m_self, Qt::CaseInsensitive) == 0;
+    return store(roomName(room), ChatMessage{from, text, time, outgoing});
+}
+
+void ConversationStore::forget(const QString &conversation)
+{
+    m_conversations.remove(conversation);
+    if (m_active == conversation)
+        m_active.clear();
+}
+
+QString ConversationStore::store(const QString &name, const ChatMessage &message)
+{
+    const QString key = keyFor(name);
     Conversation &conversation = m_conversations[key];
-    const ChatMessage message{from, text, time, outgoing};
     conversation.messages.append(message);
-    emit messageAdded(key, other, message);
+    emit messageAdded(key, name, message);
 
     // Non lu seulement s'il vient de l'autre et que la conversation n'est pas ouverte.
-    if (!outgoing && key != m_active) {
+    if (!message.outgoing && key != m_active) {
         ++conversation.unread;
         emit unreadChanged(key, conversation.unread);
     }
@@ -63,7 +79,12 @@ QString ConversationStore::active() const
     return m_active;
 }
 
-QString ConversationStore::keyFor(const QString &pseudo)
+QString ConversationStore::keyFor(const QString &name)
 {
-    return pseudo.toLower();
+    return name.toLower();
+}
+
+QString ConversationStore::roomName(const QString &room)
+{
+    return QLatin1Char('#') + room;
 }

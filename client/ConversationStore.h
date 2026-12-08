@@ -34,6 +34,13 @@ public:
     QString addPrivateMessage(const QString &from, const QString &to,
                               const QString &text, const QDateTime &time);
 
+    // Range un message de salon dans la conversation "#salon".
+    QString addRoomMessage(const QString &room, const QString &from,
+                           const QString &text, const QDateTime &time);
+
+    // Oublie une conversation (salon quitté).
+    void forget(const QString &conversation);
+
     QList<ChatMessage> messages(const QString &conversation) const;
     QString lastMessage(const QString &conversation) const;
     int unreadCount(const QString &conversation) const;
@@ -42,16 +49,20 @@ public:
     void setActive(const QString &conversation);
     QString active() const;
 
-    // Identifiant d'une conversation privée : pseudo en minuscules,
-    // car les pseudos sont uniques sans tenir compte de la casse.
-    static QString keyFor(const QString &pseudo);
+    // Identifiant d'une conversation : son nom en minuscules, car pseudos et
+    // salons sont uniques sans tenir compte de la casse. Un salon s'écrit
+    // "#reseau" : '#' est interdit dans un pseudo, aucune confusion possible.
+    static QString keyFor(const QString &name);
+    static QString roomName(const QString &room);
 
 signals:
-    // name : pseudo de l'autre personne, tel qu'envoyé par le serveur.
+    // name : pseudo de l'autre personne, ou "#salon".
     void messageAdded(const QString &conversation, const QString &name, const ChatMessage &message);
     void unreadChanged(const QString &conversation, int count);
 
 private:
+    QString store(const QString &name, const ChatMessage &message);
+
     struct Conversation
     {
         QList<ChatMessage> messages;

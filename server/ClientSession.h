@@ -39,6 +39,12 @@ private:
     void handleSearch(const QJsonObject &message);
     void handleAddContact(const QJsonObject &message);
     void handlePrivateMessage(const QJsonObject &message);
+    void handleJoin(const QJsonObject &message);
+    void handleLeave(const QJsonObject &message);
+    void handleRoomMessage(const QJsonObject &message);
+    // Lit et valide le champ "room" ; renvoie le nom en minuscules, ou une
+    // chaîne vide après avoir envoyé l'erreur adaptée.
+    QString readRoom(const QJsonObject &message, const QString &request);
     void sendContactList();
     void sendError(const QString &request, const QString &code);
     void close();

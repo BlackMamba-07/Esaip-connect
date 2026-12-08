@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -60,11 +61,16 @@ MainWindow::MainWindow(NetworkClient *client, QWidget *parent)
     connect(m_addButton, &QPushButton::clicked, this, &MainWindow::onAddContactClicked);
     connect(m_contacts, &ContactListWidget::contactSelected, this, &MainWindow::onContactSelected);
     connect(m_chatView, &ChatView::inputSubmitted, this, &MainWindow::onInputSubmitted);
+    connect(m_chatView, &ChatView::leaveRoomRequested, this, &MainWindow::onLeaveRoomRequested);
     connect(&m_store, &ConversationStore::messageAdded, this, &MainWindow::onMessageAdded);
     connect(&m_store, &ConversationStore::unreadChanged, this, &MainWindow::onUnreadChanged);
 
     connect(m_client, &NetworkClient::privateMessageReceived, &m_store,
             &ConversationStore::addPrivateMessage);
+    connect(m_client, &NetworkClient::roomMessageReceived, &m_store,
+            &ConversationStore::addRoomMessage);
+    connect(m_client, &NetworkClient::roomJoined, this, &MainWindow::onRoomJoined);
+    connect(m_client, &NetworkClient::roomLeft, this, &MainWindow::onRoomLeft);
     connect(m_client, &NetworkClient::searchResultReceived, this, &MainWindow::onSearchResult);
     connect(m_client, &NetworkClient::contactsReceived, this, &MainWindow::onContactsReceived);
     connect(m_client, &NetworkClient::statusChanged, this, &MainWindow::onStatusChanged);
@@ -90,7 +96,11 @@ QWidget *MainWindow::createSidebar()
     hideSearchResults();
     m_sidebarMessage->hide();
 
-    auto *contactsTitle = new QLabel(QStringLiteral("CONTACTS"));
+    auto *joinButton = new QPushButton(QStringLiteral("Rejoindre un salon"));
+    joinButton->setObjectName("joinRoomButton");
+    connect(joinButton, &QPushButton::clicked, this, &MainWindow::onJoinRoomClicked);
+
+    auto *contactsTitle = new QLabel(QStringLiteral("CONTACTS ET SALONS"));
     contactsTitle->setObjectName("sectionTitle");
 
     // Profil en bas : avatar, pseudo et déconnexion.
@@ -114,6 +124,7 @@ QWidget *MainWindow::createSidebar()
     top->addWidget(m_searchResults);
     top->addWidget(m_addButton);
     top->addWidget(m_sidebarMessage);
+    top->addWidget(joinButton);
     top->addSpacing(6);
     top->addWidget(contactsTitle);
 
@@ -131,6 +142,7 @@ void MainWindow::setCurrentUser(const QString &pseudo)
     m_pseudo = pseudo;
     m_pendingContact.clear();
     m_pendingOpen.clear();
+    m_roomMembers.clear(); // le serveur nous a retiré de nos salons à la déconnexion
     m_store.reset(pseudo);
     m_profileAvatar->setPseudo(pseudo);
     m_profileName->setText(pseudo);
@@ -141,6 +153,7 @@ void MainWindow::setCurrentUser(const QString &pseudo)
     m_sidebarMessage->hide();
     m_contacts->clear();
     m_chatView->clear();
+    m_chatView->focusInput(); // on peut taper /join ou /msg dès l'arrivée
 }
 
 void MainWindow::runSearch()
@@ -185,7 +198,7 @@ void MainWindow::onContactsReceived(const QList<ContactInfo> &contacts)
     // La conversation affichée peut avoir changé de statut entre-temps.
     const QString shown = m_chatView->currentName();
     if (!shown.isEmpty())
-        m_chatView->setStatusText(m_contacts->statusText(shown));
+        m_chatView->setStatusText(headerStatus(shown));
 }
 
 void MainWindow::onStatusChanged(const QString &pseudo, bool online)
@@ -199,7 +212,7 @@ void MainWindow::onContactSelected(const QString &pseudo)
 {
     const QString key = ConversationStore::keyFor(pseudo);
     m_store.setActive(key); // remet les non-lus à zéro
-    m_chatView->showConversation(pseudo, m_contacts->statusText(pseudo), m_store.messages(key));
+    m_chatView->showConversation(pseudo, headerStatus(pseudo), m_store.messages(key));
 }
 
 void MainWindow::onInputSubmitted(const QString &input)
@@ -210,7 +223,9 @@ void MainWindow::onInputSubmitted(const QString &input)
         break;
     case Command::Type::Text:
         if (m_chatView->currentName().isEmpty())
-            m_chatView->showNotice(QStringLiteral("Sélectionnez d'abord un contact, ou tapez /msg pseudo texte."), true);
+            m_chatView->showNotice(QStringLiteral("Sélectionnez d'abord un contact ou un salon, ou tapez /msg pseudo texte."), true);
+        else if (m_chatView->isRoom())
+            sendRoomMessage(m_chatView->currentName().mid(1), command.text); // sans le '#'
         else
             sendPrivateMessage(m_chatView->currentName(), command.text);
         break;
@@ -219,7 +234,7 @@ void MainWindow::onInputSubmitted(const QString &input)
         sendPrivateMessage(command.target, command.text);
         break;
     case Command::Type::Join:
-        m_chatView->showNotice(QStringLiteral("Les salons arrivent à la phase 6."), false);
+        requestJoin(command.target);
         break;
     case Command::Type::Quit:
         emit logoutRequested();
@@ -249,13 +264,117 @@ void MainWindow::sendPrivateMessage(const QString &to, const QString &text)
     m_client->sendPrivateMessage(to, text);
 }
 
+void MainWindow::sendRoomMessage(const QString &room, const QString &text)
+{
+    if (!Validation::isValidMessage(text)) {
+        m_chatView->showNotice(errorMessage(ErrorCode::InvalidMessage), true);
+        return;
+    }
+    // Comme en privé : la bulle s'affichera quand le serveur renverra le message.
+    m_client->sendRoomMessage(room, text);
+}
+
+void MainWindow::onJoinRoomClicked()
+{
+    // Boîte construite à la main pour avoir des boutons en français
+    // (QInputDialog::getText afficherait « OK / Cancel »).
+    QInputDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Rejoindre un salon"));
+    dialog.setLabelText(QStringLiteral("Nom du salon (créé s'il n'existe pas) :"));
+    dialog.setOkButtonText(QStringLiteral("Rejoindre"));
+    dialog.setCancelButtonText(QStringLiteral("Annuler"));
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString room = dialog.textValue().trimmed();
+    if (!room.isEmpty())
+        requestJoin(room);
+}
+
+void MainWindow::requestJoin(const QString &room)
+{
+    // Contrôle local pour une réponse immédiate ; le serveur revérifie.
+    if (!Validation::isValidRoomName(room)) {
+        m_chatView->showNotice(errorMessage(ErrorCode::InvalidRoom), true);
+        return;
+    }
+    // La conversation s'ouvrira à la réception de {"type":"join"} du serveur.
+    m_client->joinRoom(Validation::normalizeRoomName(room));
+}
+
+void MainWindow::onRoomJoined(const QString &room, const QString &pseudo, const QStringList &members)
+{
+    m_roomMembers.insert(room, members); // le serveur envoie la liste complète
+    const QString name = ConversationStore::roomName(room);
+    if (isMe(pseudo)) {
+        // C'est nous qui entrons : nouvelle ligne, ouverte tout de suite.
+        m_contacts->addRoom(name);
+        refreshRoom(room);
+        m_contacts->select(name);
+        if (m_chatView->currentName() == name)
+            m_chatView->hideNotice();
+    } else {
+        refreshRoom(room);
+    }
+}
+
+void MainWindow::onRoomLeft(const QString &room, const QString &pseudo)
+{
+    if (!m_roomMembers.contains(room))
+        return;
+    const QString name = ConversationStore::roomName(room);
+    if (isMe(pseudo)) {
+        // Confirmation de notre départ : la ligne et l'historique disparaissent.
+        m_roomMembers.remove(room);
+        m_store.forget(ConversationStore::keyFor(name));
+        const bool shown = m_chatView->currentName() == name;
+        m_contacts->removeEntry(name);
+        if (shown)
+            m_chatView->clear();
+    } else {
+        m_roomMembers[room].removeAll(pseudo);
+        refreshRoom(room);
+    }
+}
+
+void MainWindow::onLeaveRoomRequested()
+{
+    if (m_chatView->isRoom())
+        m_client->leaveRoom(m_chatView->currentName().mid(1));
+}
+
+void MainWindow::refreshRoom(const QString &room)
+{
+    const QString name = ConversationStore::roomName(room);
+    m_contacts->setMemberCount(name, m_roomMembers.value(room).size());
+    if (m_chatView->currentName() == name)
+        m_chatView->setStatusText(headerStatus(name));
+}
+
+QString MainWindow::headerStatus(const QString &name) const
+{
+    if (!name.startsWith(QLatin1Char('#')))
+        return m_contacts->statusText(name);
+    const QStringList members = m_roomMembers.value(name.mid(1));
+    return QStringLiteral("%1 : %2").arg(m_contacts->statusText(name), members.join(QStringLiteral(", ")));
+}
+
+bool MainWindow::isMe(const QString &pseudo) const
+{
+    return pseudo.compare(m_pseudo, Qt::CaseInsensitive) == 0;
+}
+
 void MainWindow::onMessageAdded(const QString &conversation, const QString &name, const ChatMessage &message)
 {
     // Message d'une personne hors contacts : on lui crée une ligne.
+    // (Un salon a toujours sa ligne : elle est créée quand on le rejoint.)
     if (!m_contacts->contains(name))
         m_contacts->addConversation(name);
-    m_contacts->setLastMessage(name, message.outgoing ? QStringLiteral("Vous : ") + message.text
-                                                      : message.text);
+    QString preview = message.text;
+    if (message.outgoing)
+        preview.prepend(QStringLiteral("Vous : "));
+    else if (name.startsWith(QLatin1Char('#')))
+        preview.prepend(message.from + QStringLiteral(" : ")); // salon : qui a écrit
+    m_contacts->setLastMessage(name, preview);
 
     if (conversation == m_store.active()) {
         m_chatView->appendMessage(message);
@@ -289,6 +408,8 @@ void MainWindow::onRequestFailed(const QString &request, const QString &code, co
     } else if (request == Type::PrivateMsg) {
         m_pendingOpen.clear();
         m_chatView->showNotice(message, true); // ex. « Cet utilisateur est hors ligne »
+    } else if (request == Type::Join || request == Type::Leave || request == Type::RoomMsg) {
+        m_chatView->showNotice(message, true); // ex. « Vous n'êtes pas membre de ce salon »
     }
 }
 

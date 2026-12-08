@@ -7,6 +7,7 @@
 #include "AuthService.h"
 #include "ChatServer.h"
 #include "Protocol.h"
+#include "RoomManager.h"
 #include "Validation.h"
 
 using namespace Protocol;
@@ -102,8 +103,84 @@ void ClientSession::handle(const QJsonObject &message)
         sendContactList();
     else if (type == Type::PrivateMsg)
         handlePrivateMessage(message);
+    else if (type == Type::Join)
+        handleJoin(message);
+    else if (type == Type::Leave)
+        handleLeave(message);
+    else if (type == Type::RoomMsg)
+        handleRoomMessage(message);
     else
-        sendError(type, ErrorCode::BadFormat); // salons : phase 6
+        sendError(type, ErrorCode::BadFormat); // type inconnu
+}
+
+QString ClientSession::readRoom(const QJsonObject &message, const QString &request)
+{
+    if (!hasString(message, "room")) {
+        sendError(request, ErrorCode::BadFormat);
+        return QString();
+    }
+    const QString room = message.value("room").toString();
+    if (!Validation::isValidRoomName(room)) {
+        sendError(request, ErrorCode::InvalidRoom);
+        return QString();
+    }
+    return Validation::normalizeRoomName(room); // "Reseau" et "reseau" : même salon
+}
+
+void ClientSession::handleJoin(const QJsonObject &message)
+{
+    const QString room = readRoom(message, Type::Join);
+    if (room.isEmpty())
+        return;
+    RoomManager &rooms = m_server->rooms();
+    if (!rooms.join(room, m_pseudo)) {
+        // Déjà membre : on lui renvoie l'état du salon, sans prévenir les autres.
+        send(joinEvent(room, m_pseudo, rooms.members(room)));
+        return;
+    }
+    qInfo().noquote() << m_pseudo << "rejoint le salon" << room;
+    // Tous les membres, y compris celui qui entre, reçoivent la liste à jour.
+    m_server->sendToRoom(room, joinEvent(room, m_pseudo, rooms.members(room)));
+}
+
+void ClientSession::handleLeave(const QJsonObject &message)
+{
+    const QString room = readRoom(message, Type::Leave);
+    if (room.isEmpty())
+        return;
+    RoomManager &rooms = m_server->rooms();
+    if (!rooms.isMember(room, m_pseudo)) {
+        sendError(Type::Leave, ErrorCode::NotInRoom);
+        return;
+    }
+    // Prévenir avant de retirer : celui qui part reçoit aussi la confirmation.
+    m_server->sendToRoom(room, leaveEvent(room, m_pseudo));
+    rooms.leave(room, m_pseudo);
+    qInfo().noquote() << m_pseudo << "quitte le salon" << room;
+}
+
+void ClientSession::handleRoomMessage(const QJsonObject &message)
+{
+    const QString room = readRoom(message, Type::RoomMsg);
+    if (room.isEmpty())
+        return;
+    if (!hasString(message, "text")) {
+        sendError(Type::RoomMsg, ErrorCode::BadFormat);
+        return;
+    }
+    const QString text = message.value("text").toString();
+    if (!Validation::isValidMessage(text)) {
+        sendError(Type::RoomMsg, ErrorCode::InvalidMessage);
+        return;
+    }
+    if (!m_server->rooms().isMember(room, m_pseudo)) {
+        sendError(Type::RoomMsg, ErrorCode::NotInRoom);
+        return;
+    }
+    // Comme pour un message privé : expéditeur et heure fixés par le serveur.
+    // L'expéditeur, membre du salon, reçoit lui aussi le message (sa bulle).
+    m_server->sendToRoom(room, roomMessageEvent(room, m_pseudo, text,
+                                                QDateTime::currentDateTimeUtc()));
 }
 
 void ClientSession::handlePrivateMessage(const QJsonObject &message)

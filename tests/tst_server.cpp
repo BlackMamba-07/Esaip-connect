@@ -91,6 +91,16 @@ private:
         return client.receive();
     }
 
+    // Client connecté et authentifié, liste des contacts déjà lue.
+    std::unique_ptr<TestClient> loggedInClient(const QString &pseudo)
+    {
+        auto client = connectClient();
+        if (!client || registerAndLogin(*client, pseudo) != okReply(Type::Login))
+            return nullptr;
+        client->receive(); // liste des contacts
+        return client;
+    }
+
 private slots:
     void initTestCase()
     {
@@ -459,6 +469,141 @@ private slots:
         const QString text(2000, QChar(u'é'));
         alice->send(privateMessageRequest("bob", text));
         QCOMPARE(bob->receive().value("text").toString(), text);
+    }
+
+    // Phase 6 : trois clients discutent dans un salon.
+    void threeClientsChatInRoom()
+    {
+        auto alice = loggedInClient("alice");
+        auto bob = loggedInClient("bob");
+        auto carol = loggedInClient("carol");
+        auto dave = loggedInClient("dave"); // connecté mais pas dans le salon
+        QVERIFY(alice && bob && carol && dave);
+
+        // Chaque entrée est annoncée à tous les membres, avec la liste à jour.
+        alice->send(joinRequest("reseau"));
+        QCOMPARE(alice->receive(), joinEvent("reseau", "alice", {"alice"}));
+        bob->send(joinRequest("reseau"));
+        const QJsonObject bobJoined = joinEvent("reseau", "bob", {"alice", "bob"});
+        QCOMPARE(bob->receive(), bobJoined);
+        QCOMPARE(alice->receive(), bobJoined);
+        carol->send(joinRequest("Reseau")); // même salon : nom mis en minuscules
+        const QJsonObject carolJoined = joinEvent("reseau", "carol", {"alice", "bob", "carol"});
+        for (auto *c : {alice.get(), bob.get(), carol.get()})
+            QCOMPARE(c->receive(), carolJoined);
+        QCOMPARE(m_server->rooms().roomCount(), 1);
+
+        // Un message de salon arrive à tous les membres, l'expéditeur compris.
+        QJsonObject request = roomMessageRequest("reseau", "Bonjour à tous");
+        request.insert("from", "mallory"); // ignoré
+        bob->send(request);
+        const QJsonObject message = alice->receive();
+        QCOMPARE(message.value("type").toString(), Type::RoomMsg);
+        QCOMPARE(message.value("room").toString(), QStringLiteral("reseau"));
+        QCOMPARE(message.value("from").toString(), QStringLiteral("bob"));
+        QCOMPARE(message.value("text").toString(), QStringLiteral("Bonjour à tous"));
+        QVERIFY(message.value("time").toString().endsWith('Z'));
+        QCOMPARE(bob->receive(), message);
+        QCOMPARE(carol->receive(), message);
+
+        // Dave, hors du salon, n'a rien reçu.
+        dave->send(contactsRequest());
+        QCOMPARE(dave->receive(), contactList({}));
+    }
+
+    void leaveNotifiesMembersAndDeletesEmptyRoom()
+    {
+        auto alice = loggedInClient("alice");
+        auto bob = loggedInClient("bob");
+        QVERIFY(alice && bob);
+        alice->send(joinRequest("reseau"));
+        alice->receive();
+        bob->send(joinRequest("reseau"));
+        bob->receive();
+        alice->receive();
+
+        // Celui qui part reçoit la confirmation, les autres sont prévenus.
+        bob->send(leaveRequest("reseau"));
+        QCOMPARE(bob->receive(), leaveEvent("reseau", "bob"));
+        QCOMPARE(alice->receive(), leaveEvent("reseau", "bob"));
+        QCOMPARE(m_server->rooms().members("reseau"), QStringList{"alice"});
+
+        // Plus membre : ni message ni nouveau départ possible.
+        bob->send(roomMessageRequest("reseau", "encore là ?"));
+        QCOMPARE(bob->receive(), errorReply(Type::RoomMsg, ErrorCode::NotInRoom));
+        bob->send(leaveRequest("reseau"));
+        QCOMPARE(bob->receive(), errorReply(Type::Leave, ErrorCode::NotInRoom));
+
+        alice->send(leaveRequest("reseau"));
+        QCOMPARE(alice->receive(), leaveEvent("reseau", "alice"));
+        QCOMPARE(m_server->rooms().roomCount(), 0); // salon vide supprimé
+    }
+
+    // Déconnexion brutale : les autres membres voient le départ.
+    void disconnectLeavesRooms()
+    {
+        auto alice = loggedInClient("alice");
+        auto bob = loggedInClient("bob");
+        QVERIFY(alice && bob);
+        for (const QString &room : QStringList{"reseau", "projet"}) {
+            alice->send(joinRequest(room));
+            alice->receive();
+        }
+        bob->send(joinRequest("reseau"));
+        bob->receive();
+        alice->receive();
+
+        alice->abort();
+        QCOMPARE(bob->receive(), leaveEvent("reseau", "alice"));
+        QVERIFY(QTest::qWaitFor([&] { return m_server->rooms().roomCount() == 1; }, TimeoutMs));
+        QVERIFY(!m_server->rooms().exists("projet")); // n'avait plus de membre
+        QCOMPARE(m_server->rooms().members("reseau"), QStringList{"bob"});
+    }
+
+    void joinTwiceOnlyRepliesToRequester()
+    {
+        auto alice = loggedInClient("alice");
+        auto bob = loggedInClient("bob");
+        QVERIFY(alice && bob);
+        alice->send(joinRequest("reseau"));
+        alice->receive();
+        bob->send(joinRequest("reseau"));
+        bob->receive();
+        alice->receive();
+
+        bob->send(joinRequest("reseau"));
+        QCOMPARE(bob->receive(), joinEvent("reseau", "bob", {"alice", "bob"}));
+        // Alice n'est pas prévenue une deuxième fois.
+        alice->send(contactsRequest());
+        QCOMPARE(alice->receive(), contactList({}));
+    }
+
+    void roomErrors()
+    {
+        auto alice = connectClient();
+        QVERIFY(alice);
+        alice->send(joinRequest("reseau"));
+        QCOMPARE(alice->receive(), errorReply(Type::Join, ErrorCode::NotAuthenticated));
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+
+        for (const QString &bad : QStringList{"a", QString(31, 'x'), "mon salon", "salon!", "réseau"}) {
+            alice->send(joinRequest(bad));
+            QCOMPARE(alice->receive(), errorReply(Type::Join, ErrorCode::InvalidRoom));
+        }
+        alice->sendRaw(R"({"type":"join"})" "\n");
+        QCOMPARE(alice->receive(), errorReply(Type::Join, ErrorCode::BadFormat));
+
+        alice->send(roomMessageRequest("reseau", "personne ?"));
+        QCOMPARE(alice->receive(), errorReply(Type::RoomMsg, ErrorCode::NotInRoom));
+        alice->send(joinRequest("reseau"));
+        alice->receive();
+        alice->send(roomMessageRequest("reseau", "  "));
+        QCOMPARE(alice->receive(), errorReply(Type::RoomMsg, ErrorCode::InvalidMessage));
+        alice->send(roomMessageRequest("reseau", QString(2001, 'a')));
+        QCOMPARE(alice->receive(), errorReply(Type::RoomMsg, ErrorCode::InvalidMessage));
+        alice->sendRaw(R"({"type":"room_msg","room":"reseau"})" "\n");
+        QCOMPARE(alice->receive(), errorReply(Type::RoomMsg, ErrorCode::BadFormat));
     }
 
     // Critère de recette : au moins 10 clients connectés simultanément.

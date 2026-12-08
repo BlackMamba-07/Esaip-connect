@@ -5,8 +5,9 @@
 #include "Protocol.h"
 
 // Liste des conversations : avatar à initiale, pseudo, pastille de statut,
-// dernier message et nombre de non-lus. Elle contient les contacts, plus les
-// personnes hors contacts avec qui on a échangé un message pendant la session.
+// dernier message et nombre de non-lus. Elle contient les contacts, les
+// personnes hors contacts avec qui on a échangé un message pendant la session,
+// et les salons rejoints (nom commençant par '#', interdit dans un pseudo).
 // Interface uniquement : elle affiche ce qu'on lui donne.
 class ContactListWidget : public QListWidget
 {
@@ -21,6 +22,11 @@ public:
 
     // Ajoute une ligne pour une personne qui n'est pas dans les contacts.
     void addConversation(const QString &pseudo);
+
+    // Salons : name est de la forme "#reseau".
+    void addRoom(const QString &name);
+    void setMemberCount(const QString &name, int count);
+    void removeEntry(const QString &name);
 
     void setOnline(const QString &pseudo, bool online);
     void setLastMessage(const QString &pseudo, const QString &text);
@@ -38,6 +44,7 @@ signals:
 
 private:
     QListWidgetItem *findItem(const QString &pseudo) const;
-    QListWidgetItem *createItem(const QString &pseudo, bool isContact, bool online);
+    QListWidgetItem *createItem(const QString &pseudo, bool isContact, bool online,
+                                bool isRoom = false);
     void refreshRow(QListWidgetItem *item);
 };

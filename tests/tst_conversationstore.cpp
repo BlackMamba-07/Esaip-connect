@@ -73,6 +73,37 @@ private slots:
         QCOMPARE(added.first().at(1).toString(), QStringLiteral("Bob")); // nom affiché
     }
 
+    // Salons : conversation "#salon", séparée des conversations privées.
+    void roomMessagesGoToRoomConversation()
+    {
+        ConversationStore store;
+        store.reset("alice");
+        QSignalSpy added(&store, &ConversationStore::messageAdded);
+        QCOMPARE(store.addRoomMessage("reseau", "bob", "Bonjour", T), QStringLiteral("#reseau"));
+        QCOMPARE(store.addRoomMessage("reseau", "alice", "Salut", T), QStringLiteral("#reseau"));
+        QCOMPARE(added.first().at(1).toString(), QStringLiteral("#reseau"));
+
+        const QList<ChatMessage> list = store.messages("#reseau");
+        QCOMPARE(list.size(), 2);
+        QCOMPARE(list[0].from, QStringLiteral("bob"));
+        QVERIFY(!list[0].outgoing);
+        QVERIFY(list[1].outgoing); // écho de notre propre message
+        QVERIFY(store.messages("bob").isEmpty()); // pas mélangé avec le privé
+        QCOMPARE(store.unreadCount("#reseau"), 1);
+    }
+
+    void forgetRoom()
+    {
+        ConversationStore store;
+        store.reset("alice");
+        store.addRoomMessage("reseau", "bob", "Bonjour", T);
+        store.setActive("#reseau");
+        store.forget("#reseau");
+        QVERIFY(store.messages("#reseau").isEmpty());
+        QCOMPARE(store.unreadCount("#reseau"), 0);
+        QVERIFY(store.active().isEmpty());
+    }
+
     void resetClearsEverything()
     {
         ConversationStore store;
