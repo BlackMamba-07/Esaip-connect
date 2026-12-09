@@ -4,6 +4,7 @@ add_library(esaip_server_core STATIC
     ClientSession.h ClientSession.cpp
     AuthService.h AuthService.cpp
     ContactService.h ContactService.cpp
+    HistoryService.h HistoryService.cpp
     RoomManager.h RoomManager.cpp
     Database.h Database.cpp
     PasswordHasher.h PasswordHasher.cpp

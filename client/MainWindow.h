@@ -47,6 +47,7 @@ private slots:
     void onInputSubmitted(const QString &input);
     void onMessageAdded(const QString &conversation, const QString &name, const ChatMessage &message);
     void onUnreadChanged(const QString &conversation, int count);
+    void onHistoryLoaded(const QString &conversation, const QString &name);
     void onRequestSucceeded(const QString &request);
     void onRequestFailed(const QString &request, const QString &code, const QString &message);
     void onJoinRoomClicked();
@@ -64,6 +65,8 @@ private:
     QString headerStatus(const QString &name) const;
     void refreshRoom(const QString &room);
     bool isMe(const QString &pseudo) const;
+    // Aperçu affiché sous le nom : « Vous : … », « bob : … » (salon) ou le texte.
+    static QString preview(const QString &name, const ChatMessage &message);
 
     NetworkClient *m_client;
     ConversationStore m_store;

@@ -8,6 +8,7 @@ ChatServer::ChatServer(Database &database, QObject *parent)
     : QTcpServer(parent)
     , m_auth(database)
     , m_contacts(database)
+    , m_history(database)
 {
     connect(this, &QTcpServer::newConnection, this, &ChatServer::onNewConnection);
 }
@@ -25,6 +26,11 @@ AuthService &ChatServer::auth()
 ContactService &ChatServer::contacts()
 {
     return m_contacts;
+}
+
+HistoryService &ChatServer::history()
+{
+    return m_history;
 }
 
 RoomManager &ChatServer::rooms()

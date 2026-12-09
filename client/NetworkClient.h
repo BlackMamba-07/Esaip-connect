@@ -44,6 +44,7 @@ public:
     void joinRoom(const QString &room);
     void leaveRoom(const QString &room);
     void sendRoomMessage(const QString &room, const QString &text);
+    void requestHistory(const QString &with);
 
 signals:
     void connected();
@@ -65,6 +66,8 @@ signals:
     void roomLeft(const QString &room, const QString &pseudo);
     void roomMessageReceived(const QString &room, const QString &from,
                              const QString &text, const QDateTime &time);
+    // Derniers messages échangés avec "with", du plus ancien au plus récent (F8).
+    void historyReceived(const QString &with, const QList<Protocol::HistoryMessage> &messages);
 
 private slots:
     void onConnected();

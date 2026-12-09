@@ -103,6 +103,8 @@ void ClientSession::handle(const QJsonObject &message)
         sendContactList();
     else if (type == Type::PrivateMsg)
         handlePrivateMessage(message);
+    else if (type == Type::History)
+        handleHistory(message);
     else if (type == Type::Join)
         handleJoin(message);
     else if (type == Type::Leave)
@@ -206,11 +208,31 @@ void ClientSession::handlePrivateMessage(const QJsonObject &message)
 
     // Le serveur fixe l'expéditeur (jamais un "from" fourni par le client)
     // et l'heure, en UTC. Les pseudos sont ceux des sessions, casse d'origine.
-    const QJsonObject event = privateMessageEvent(m_pseudo, recipient->pseudo(), text,
-                                                  QDateTime::currentDateTimeUtc());
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const QJsonObject event = privateMessageEvent(m_pseudo, recipient->pseudo(), text, now);
     recipient->send(event);
     if (recipient != this)
         send(event); // renvoyé à l'expéditeur : sa bulle s'affiche à cette réception
+    // Enregistré seulement une fois délivré (F8) : l'historique ne contient
+    // que des messages réellement reçus.
+    m_server->history().record(m_pseudo, recipient->pseudo(), text, now);
+}
+
+void ClientSession::handleHistory(const QJsonObject &message)
+{
+    if (!hasString(message, "with")) {
+        sendError(Type::History, ErrorCode::BadFormat);
+        return;
+    }
+    // On demande toujours l'historique de la personne connectée (m_pseudo) :
+    // impossible de lire la conversation de deux autres utilisateurs.
+    const HistoryService::Result result =
+        m_server->history().conversation(m_pseudo, message.value("with").toString());
+    if (!result.error.isEmpty()) {
+        sendError(Type::History, result.error);
+        return;
+    }
+    send(historyReply(result.with, result.messages));
 }
 
 void ClientSession::handleRegister(const QJsonObject &message)

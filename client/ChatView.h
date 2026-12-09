@@ -25,6 +25,9 @@ public:
     void showConversation(const QString &name, const QString &status,
                           const QList<ChatMessage> &messages);
     void appendMessage(const ChatMessage &message);
+    // Réaffiche tous les messages de la conversation ouverte (historique reçu),
+    // sans toucher à l'en-tête, à l'avis ni à la saisie.
+    void replaceMessages(const QList<ChatMessage> &messages);
     void setStatusText(const QString &status);
     void clear();
     // Place le curseur dans le champ de saisie (prêt pour /join, /msg...).

@@ -73,8 +73,10 @@ guide d'installation et fiche de démonstration. Copier le dossier entier sur le
 - [docs/fiche_demonstration.md](docs/fiche_demonstration.md) : démonstration pas à pas
   couvrant tous les critères de recette.
 
-Autres limites : historique des messages et salons en mémoire seulement (perdus à la
-déconnexion / quand le salon se vide) ; extensions F8 (historique) et F9 (TLS) non réalisées.
+Historique (F8) : les messages privés délivrés sont enregistrés dans `esaip.db`
+**en clair** ; à l'ouverture d'une conversation, les 50 derniers sont affichés.
+Les salons n'ont pas d'historique (ils disparaissent quand le dernier membre part).
+Extension F9 (TLS) non réalisée.
 
 > Limite connue : la vérification d'un mot de passe (PBKDF2, 100 000 itérations)
 > occupe le serveur environ 0,3 s. C'est voulu (cela ralentit un attaquant), mais
@@ -102,3 +104,4 @@ déconnexion / quand le salon se vide) ; extensions F8 (historique) et F9 (TLS) 
 - [x] Phase 5 : messages privés
 - [x] Phase 6 : salons
 - [x] Phase 7 : robustesse, style final, livraison
+- [x] Extension F8 : historique des messages privés

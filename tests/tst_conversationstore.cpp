@@ -104,6 +104,43 @@ private slots:
         QVERIFY(store.active().isEmpty());
     }
 
+    // F8 : l'historique remplace la conversation, sans compter de non-lus.
+    void historyReplacesConversation()
+    {
+        ConversationStore store;
+        store.reset("alice");
+        store.addPrivateMessage("bob", "alice", "reçu pendant la session", T);
+        QCOMPARE(store.unreadCount("bob"), 1);
+        QSignalSpy loaded(&store, &ConversationStore::historyLoaded);
+
+        const QList<Protocol::HistoryMessage> history = {
+            {"alice", "Bob", "ancien envoyé", T.addDays(-1)},
+            {"Bob", "alice", "ancien reçu", T.addDays(-1)},
+            {"Bob", "alice", "reçu pendant la session", T},
+        };
+        store.setHistory("Bob", history);
+        QCOMPARE(loaded.count(), 1);
+        QCOMPARE(loaded.first().at(0).toString(), QStringLiteral("bob"));
+
+        const QList<ChatMessage> list = store.messages("bob");
+        QCOMPARE(list.size(), 3);
+        QVERIFY(list[0].outgoing);
+        QVERIFY(!list[1].outgoing);
+        QCOMPARE(list[2].text, QStringLiteral("reçu pendant la session"));
+        QCOMPARE(store.unreadCount("bob"), 1); // inchangé
+    }
+
+    void historyRequestedOncePerSession()
+    {
+        ConversationStore store;
+        store.reset("alice");
+        QVERIFY(store.takeHistoryRequest("bob"));
+        QVERIFY(!store.takeHistoryRequest("bob"));
+        QVERIFY(store.takeHistoryRequest("carol"));
+        store.reset("alice"); // nouvelle session : on redemande
+        QVERIFY(store.takeHistoryRequest("bob"));
+    }
+
     void resetClearsEverything()
     {
         ConversationStore store;

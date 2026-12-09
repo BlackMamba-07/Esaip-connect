@@ -39,6 +39,7 @@ private:
     void handleSearch(const QJsonObject &message);
     void handleAddContact(const QJsonObject &message);
     void handlePrivateMessage(const QJsonObject &message);
+    void handleHistory(const QJsonObject &message);
     void handleJoin(const QJsonObject &message);
     void handleLeave(const QJsonObject &message);
     void handleRoomMessage(const QJsonObject &message);

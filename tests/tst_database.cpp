@@ -6,6 +6,13 @@
 
 #include "Database.h"
 
+namespace {
+QDateTime at(int minute)
+{
+    return QDateTime(QDate(2026, 12, 2), QTime(14, minute), QTimeZone::UTC);
+}
+} // namespace
+
 class TestDatabase : public QObject
 {
     Q_OBJECT
@@ -179,6 +186,72 @@ private slots:
         QVERIFY(q.exec("PRAGMA foreign_keys"));
         QVERIFY(q.next());
         QCOMPARE(q.value(0).toInt(), 1);
+    }
+
+    // --- F8 : historique des messages privés ---
+    void messagesBetweenBothDirectionsInOrder()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        QVERIFY(db.insertUser("alice", "s", "h"));
+        QVERIFY(db.insertUser("Bob", "s", "h"));
+        QVERIFY(db.insertUser("carol", "s", "h"));
+        const qint64 alice = db.findUser("alice")->id;
+        const qint64 bob = db.findUser("bob")->id;
+        const qint64 carol = db.findUser("carol")->id;
+
+        QVERIFY(db.insertMessage(alice, bob, "Salut", at(1)));
+        QVERIFY(db.insertMessage(bob, alice, "Coucou", at(2)));
+        QVERIFY(db.insertMessage(alice, carol, "Pas pour Bob", at(3))); // autre conversation
+        QVERIFY(db.insertMessage(alice, bob, "Ça va ?", at(4)));
+
+        const QList<Database::MessageRecord> list = db.messagesBetween(bob, alice, 50);
+        QCOMPARE(list.size(), 3);
+        QCOMPARE(list[0].text, QStringLiteral("Salut"));
+        QCOMPARE(list[0].from, QStringLiteral("alice"));
+        QCOMPARE(list[0].to, QStringLiteral("Bob")); // casse d'origine
+        QCOMPARE(list[1].from, QStringLiteral("Bob"));
+        QCOMPARE(list[2].text, QStringLiteral("Ça va ?"));
+        QCOMPARE(list[2].time, at(4));
+        QCOMPARE(db.messagesBetween(bob, carol, 50).size(), 0);
+    }
+
+    // Seuls les « limit » plus récents sont rendus, toujours du plus ancien au plus récent.
+    void limitKeepsMostRecent()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        QVERIFY(db.insertUser("alice", "s", "h"));
+        QVERIFY(db.insertUser("bob", "s", "h"));
+        const qint64 alice = db.findUser("alice")->id;
+        const qint64 bob = db.findUser("bob")->id;
+        for (int i = 1; i <= 60; ++i)
+            QVERIFY(db.insertMessage(alice, bob, QString::number(i), at(0)));
+
+        const QList<Database::MessageRecord> list = db.messagesBetween(alice, bob, 50);
+        QCOMPARE(list.size(), 50);
+        QCOMPARE(list.first().text, QStringLiteral("11"));
+        QCOMPARE(list.last().text, QStringLiteral("60"));
+    }
+
+    void messagesSurviveReopening()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath("test.db");
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QVERIFY(db.insertUser("alice", "s", "h"));
+            QVERIFY(db.insertUser("bob", "s", "h"));
+            QVERIFY(db.insertMessage(db.findUser("alice")->id, db.findUser("bob")->id,
+                                     "Persistant", at(5)));
+        }
+        Database db;
+        QVERIFY(db.open(path));
+        const auto list = db.messagesBetween(db.findUser("alice")->id, db.findUser("bob")->id, 50);
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list.first().text, QStringLiteral("Persistant"));
     }
 };
 

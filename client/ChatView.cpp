@@ -137,6 +137,13 @@ void ChatView::appendMessage(const ChatMessage &message)
     m_messagesLayout->addWidget(new MessageBubble(message, isRoom()));
 }
 
+void ChatView::replaceMessages(const QList<ChatMessage> &messages)
+{
+    clearMessages();
+    for (const ChatMessage &message : messages)
+        appendMessage(message);
+}
+
 void ChatView::setStatusText(const QString &status)
 {
     m_status->setText(status);

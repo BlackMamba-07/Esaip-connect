@@ -10,6 +10,28 @@ void ConversationStore::reset(const QString &self)
     m_self = self;
     m_active.clear();
     m_conversations.clear();
+    m_historyRequested.clear();
+}
+
+void ConversationStore::setHistory(const QString &with,
+                                   const QList<Protocol::HistoryMessage> &messages)
+{
+    const QString key = keyFor(with);
+    QList<ChatMessage> list;
+    for (const Protocol::HistoryMessage &m : messages) {
+        const bool outgoing = m.from.compare(m_self, Qt::CaseInsensitive) == 0;
+        list.append({m.from, m.text, m.time, outgoing});
+    }
+    m_conversations[key].messages = list;
+    emit historyLoaded(key, with);
+}
+
+bool ConversationStore::takeHistoryRequest(const QString &conversation)
+{
+    if (m_historyRequested.contains(conversation))
+        return false;
+    m_historyRequested.insert(conversation);
+    return true;
 }
 
 QString ConversationStore::addPrivateMessage(const QString &from, const QString &to,

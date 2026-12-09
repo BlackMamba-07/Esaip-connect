@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
+#include <QList>
 #include <QSqlDatabase>
 #include <QString>
 #include <QStringList>
@@ -20,6 +22,14 @@ public:
         QString pseudo; // casse d'origine, telle qu'à l'inscription
         QByteArray salt;
         QByteArray passwordHash;
+    };
+
+    struct MessageRecord
+    {
+        QString from; // pseudos, casse d'origine
+        QString to;
+        QString text;
+        QDateTime time; // UTC
     };
 
     Database();
@@ -51,6 +61,13 @@ public:
     // Les utilisateurs qui ont ajouté celui-ci : ce sont eux qu'il faut
     // prévenir quand il se connecte ou se déconnecte.
     QStringList watchersOf(qint64 userId);
+
+    // Historique des messages privés (F8).
+    bool insertMessage(qint64 senderId, qint64 recipientId, const QString &text,
+                       const QDateTime &time);
+    // Les « limit » derniers messages échangés entre deux utilisateurs,
+    // dans les deux sens, du plus ancien au plus récent.
+    QList<MessageRecord> messagesBetween(qint64 userA, qint64 userB, int limit);
 
 private:
     bool exec(const QString &sql);

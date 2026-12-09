@@ -668,6 +668,85 @@ private slots:
         }
     }
 
+    // --- F8 : historique des messages privés ---
+
+    // Les messages délivrés sont enregistrés et relus après reconnexion,
+    // dans l'ordre, et seulement par les deux personnes concernées.
+    void historyAfterReconnect()
+    {
+        auto alice = loggedInClient("alice");
+        auto bob = loggedInClient("Bob");
+        auto carol = loggedInClient("carol");
+        QVERIFY(alice && bob && carol);
+        alice->send(privateMessageRequest("bob", "Salut"));
+        bob->receive();
+        alice->receive();
+        bob->send(privateMessageRequest("alice", "Coucou"));
+        alice->receive();
+        bob->receive();
+        carol->send(privateMessageRequest("alice", "Message de carol"));
+        alice->receive();
+        carol->receive();
+
+        // Alice se déconnecte puis revient.
+        alice->send(quitRequest());
+        QVERIFY(alice->waitDisconnected());
+        alice = connectClient();
+        QVERIFY(alice);
+        alice->send(loginRequest("alice", "motdepasse"));
+        QCOMPARE(alice->receive().value("type").toString(), Type::Ok);
+        alice->receive(); // contacts
+
+        alice->send(historyRequest("BOB"));
+        const QJsonObject reply = alice->receive();
+        QCOMPARE(reply.value("type").toString(), Type::History);
+        QCOMPARE(reply.value("with").toString(), QStringLiteral("Bob")); // casse d'origine
+        const QList<HistoryMessage> messages = parseHistory(reply);
+        QCOMPARE(messages.size(), 2); // pas le message de carol
+        QCOMPARE(messages[0].from, QStringLiteral("alice"));
+        QCOMPARE(messages[0].text, QStringLiteral("Salut"));
+        QCOMPARE(messages[1].from, QStringLiteral("Bob"));
+        QCOMPARE(messages[1].text, QStringLiteral("Coucou"));
+        QVERIFY(messages[1].time.isValid());
+
+        // Carol ne voit que sa propre conversation avec alice, jamais alice-bob.
+        carol->send(historyRequest("bob"));
+        QCOMPARE(parseHistory(carol->receive()).size(), 0);
+        carol->send(historyRequest("alice"));
+        QCOMPARE(parseHistory(carol->receive()).size(), 1);
+    }
+
+    // Un message refusé (destinataire hors ligne) n'est pas enregistré.
+    void refusedMessageNotRecorded()
+    {
+        auto alice = loggedInClient("alice");
+        QVERIFY(alice);
+        auto bob = connectClient();
+        QVERIFY(bob);
+        bob->send(registerRequest("bob", "motdepasse"));
+        bob->receive();
+        alice->send(privateMessageRequest("bob", "Tu es là ?"));
+        QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::UserOffline));
+        alice->send(historyRequest("bob"));
+        QCOMPARE(alice->receive(), historyReply("bob", {}));
+    }
+
+    void historyErrors()
+    {
+        auto alice = connectClient();
+        QVERIFY(alice);
+        alice->send(historyRequest("bob"));
+        QCOMPARE(alice->receive(), errorReply(Type::History, ErrorCode::NotAuthenticated));
+        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        alice->receive();
+        alice->send(historyRequest("personne"));
+        QCOMPARE(alice->receive(), errorReply(Type::History, ErrorCode::UserNotFound));
+        alice->send(historyRequest("x"));
+        QCOMPARE(alice->receive(), errorReply(Type::History, ErrorCode::InvalidPseudo));
+        alice->sendRaw("{\"type\":\"history\"}\n");
+        QCOMPARE(alice->receive(), errorReply(Type::History, ErrorCode::BadFormat));
+    }
+
     // Critère de recette : au moins 10 clients connectés simultanément.
     void tenClientsAtOnce()
     {

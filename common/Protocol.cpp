@@ -119,6 +119,11 @@ QJsonObject quitRequest()
     return {{"type", Type::Quit}};
 }
 
+QJsonObject historyRequest(const QString &with)
+{
+    return {{"type", Type::History}, {"with", with}};
+}
+
 // --- Serveur vers client ---
 
 QJsonObject okReply(const QString &request)
@@ -185,6 +190,18 @@ QJsonObject roomMessageEvent(const QString &room, const QString &from,
             {"time", formatTime(time)}};
 }
 
+QJsonObject historyReply(const QString &with, const QList<HistoryMessage> &messages)
+{
+    QJsonArray list;
+    for (const HistoryMessage &m : messages) {
+        list.append(QJsonObject{{"from", m.from},
+                                {"to", m.to},
+                                {"text", m.text},
+                                {"time", formatTime(m.time)}});
+    }
+    return {{"type", Type::History}, {"with", with}, {"messages", list}};
+}
+
 // --- Lecture des listes reçues ---
 
 QStringList toStringList(const QJsonValue &array)
@@ -206,6 +223,22 @@ QList<ContactInfo> parseContactList(const QJsonObject &message)
             contacts.append({item.value("pseudo").toString(), item.value("online").toBool()});
     }
     return contacts;
+}
+
+QList<HistoryMessage> parseHistory(const QJsonObject &message)
+{
+    QList<HistoryMessage> messages;
+    for (const QJsonValue &value : message.value("messages").toArray()) {
+        const QJsonObject item = value.toObject();
+        if (!hasString(item, "from") || !hasString(item, "to") || !hasString(item, "text"))
+            continue;
+        QDateTime time = parseTime(item.value("time").toString());
+        if (!time.isValid())
+            time = QDateTime::currentDateTimeUtc();
+        messages.append({item.value("from").toString(), item.value("to").toString(),
+                         item.value("text").toString(), time});
+    }
+    return messages;
 }
 
 } // namespace Protocol

@@ -89,6 +89,7 @@ Transport TCP, port par défaut **5050** (modifiable). Chaque message est un obj
 {"type":"leave","room":"reseau"}
 {"type":"room_msg","room":"reseau","text":"Bonjour"}
 {"type":"quit"}
+{"type":"history","with":"bob"}
 ```
 ### Serveur vers client
 ```json
@@ -101,6 +102,7 @@ Transport TCP, port par défaut **5050** (modifiable). Chaque message est un obj
 {"type":"join","room":"reseau","pseudo":"alice","members":["alice","bob"]}
 {"type":"leave","room":"reseau","pseudo":"alice"}
 {"type":"room_msg","room":"reseau","from":"alice","text":"Bonjour","time":"2026-12-02T14:06:00Z"}
+{"type":"history","with":"bob","messages":[{"from":"alice","to":"bob","text":"Salut !","time":"2026-12-02T14:05:00Z"}]}
 ```
 Codes d'erreur : `BAD_FORMAT`, `NOT_AUTHENTICATED`, `INVALID_PSEUDO`, `WEAK_PASSWORD`, `PSEUDO_TAKEN`, `BAD_CREDENTIALS`, `ALREADY_CONNECTED`, `USER_NOT_FOUND`, `USER_OFFLINE`, `CONTACT_EXISTS`, `SELF_CONTACT`, `INVALID_ROOM`, `NOT_IN_ROOM`, `INVALID_MESSAGE`.
 
@@ -109,6 +111,7 @@ Codes d'erreur : `BAD_FORMAT`, `NOT_AUTHENTICATED`, `INVALID_PSEUDO`, `WEAK_PASS
 - Après `register` réussi, l'utilisateur doit se connecter avec `login`.
 - Le serveur fixe l'expéditeur et l'heure (UTC) ; il ignore tout `from` envoyé par un client. Le client affiche l'heure locale.
 - `private_msg` est envoyé au destinataire et renvoyé à l'expéditeur : la bulle s'affiche à cette réception.
+- `history` (F8) : les 50 derniers messages privés entre l'utilisateur connecté et `with`, du plus ancien au plus récent ; seuls les messages délivrés sont enregistrés ; pas d'historique pour les salons.
 - Un `recv` n'est pas un message : accumuler dans LineBuffer et traiter chaque ligne complète.
 
 ## 8. Règles métier
@@ -137,6 +140,15 @@ CREATE TABLE IF NOT EXISTS contacts (
   PRIMARY KEY (user_id, contact_id),
   CHECK (user_id <> contact_id)
 );
+-- F8 : historique des messages privés
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  sent_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, recipient_id, id);
 ```
 Activer `PRAGMA foreign_keys = ON`. Requêtes préparées uniquement. PBKDF2-SHA256, sel aléatoire de 16 octets, 100 000 itérations, clé de 32 octets. Ne jamais journaliser un mot de passe.
 

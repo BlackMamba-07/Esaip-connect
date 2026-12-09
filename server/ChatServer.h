@@ -7,6 +7,7 @@
 
 #include "AuthService.h"
 #include "ContactService.h"
+#include "HistoryService.h"
 #include "Protocol.h"
 #include "RoomManager.h"
 
@@ -27,6 +28,7 @@ public:
 
     AuthService &auth();
     ContactService &contacts();
+    HistoryService &history();
     RoomManager &rooms();
 
     // Faux si ce compte a déjà une session active (une seule par compte).
@@ -55,6 +57,7 @@ private:
 
     AuthService m_auth;
     ContactService m_contacts;
+    HistoryService m_history;
     RoomManager m_rooms;
     QHash<QString, ClientSession *> m_online;
     int m_sessionCount = 0;

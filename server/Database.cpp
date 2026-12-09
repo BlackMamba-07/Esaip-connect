@@ -49,7 +49,20 @@ bool Database::open(const QString &path)
                "  contact_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
                "  PRIMARY KEY (user_id, contact_id),"
                "  CHECK (user_id <> contact_id)"
-               ")"));
+               ")"))
+           // Historique des messages privés (F8). Ajoutée sans risque à une
+           // base existante : IF NOT EXISTS ne touche pas aux autres tables.
+           && exec(QStringLiteral(
+               "CREATE TABLE IF NOT EXISTS messages ("
+               "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
+               "  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+               "  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+               "  text TEXT NOT NULL,"
+               "  sent_at TEXT NOT NULL"
+               ")"))
+           && exec(QStringLiteral(
+               "CREATE INDEX IF NOT EXISTS idx_messages_pair "
+               "ON messages(sender_id, recipient_id, id)"));
 }
 
 QString Database::lastError() const
@@ -166,6 +179,51 @@ QStringList Database::watchersOf(qint64 userId)
         return {};
     }
     return pseudoList(query);
+}
+
+bool Database::insertMessage(qint64 senderId, qint64 recipientId, const QString &text,
+                             const QDateTime &time)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral(
+        "INSERT INTO messages (sender_id, recipient_id, text, sent_at) VALUES (?, ?, ?, ?)"));
+    query.addBindValue(senderId);
+    query.addBindValue(recipientId);
+    query.addBindValue(text);
+    query.addBindValue(Protocol::formatTime(time));
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+QList<Database::MessageRecord> Database::messagesBetween(qint64 userA, qint64 userB, int limit)
+{
+    // Les plus récents d'abord (ORDER BY id DESC + LIMIT), puis on inverse
+    // pour les rendre dans l'ordre de lecture. L'id croît avec l'arrivée.
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral(
+        "SELECT s.pseudo, r.pseudo, m.text, m.sent_at FROM messages m "
+        "JOIN users s ON s.id = m.sender_id JOIN users r ON r.id = m.recipient_id "
+        "WHERE (m.sender_id = ? AND m.recipient_id = ?) "
+        "   OR (m.sender_id = ? AND m.recipient_id = ?) "
+        "ORDER BY m.id DESC LIMIT ?"));
+    query.addBindValue(userA);
+    query.addBindValue(userB);
+    query.addBindValue(userB);
+    query.addBindValue(userA);
+    query.addBindValue(limit);
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return {};
+    }
+    QList<MessageRecord> messages;
+    while (query.next()) {
+        messages.prepend({query.value(0).toString(), query.value(1).toString(),
+                          query.value(2).toString(), Protocol::parseTime(query.value(3).toString())});
+    }
+    return messages;
 }
 
 QStringList Database::pseudoList(QSqlQuery &query)

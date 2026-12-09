@@ -64,6 +64,8 @@ MainWindow::MainWindow(NetworkClient *client, QWidget *parent)
     connect(m_chatView, &ChatView::leaveRoomRequested, this, &MainWindow::onLeaveRoomRequested);
     connect(&m_store, &ConversationStore::messageAdded, this, &MainWindow::onMessageAdded);
     connect(&m_store, &ConversationStore::unreadChanged, this, &MainWindow::onUnreadChanged);
+    connect(&m_store, &ConversationStore::historyLoaded, this, &MainWindow::onHistoryLoaded);
+    connect(m_client, &NetworkClient::historyReceived, &m_store, &ConversationStore::setHistory);
 
     connect(m_client, &NetworkClient::privateMessageReceived, &m_store,
             &ConversationStore::addPrivateMessage);
@@ -213,6 +215,28 @@ void MainWindow::onContactSelected(const QString &pseudo)
     const QString key = ConversationStore::keyFor(pseudo);
     m_store.setActive(key); // remet les non-lus à zéro
     m_chatView->showConversation(pseudo, headerStatus(pseudo), m_store.messages(key));
+    // Première ouverture d'une conversation privée : on demande l'historique (F8).
+    // Les salons n'ont pas d'historique : ils n'existent que tant qu'ils ont des membres.
+    if (!pseudo.startsWith(QLatin1Char('#')) && m_store.takeHistoryRequest(key))
+        m_client->requestHistory(pseudo);
+}
+
+void MainWindow::onHistoryLoaded(const QString &conversation, const QString &name)
+{
+    const QList<ChatMessage> messages = m_store.messages(conversation);
+    if (!messages.isEmpty() && m_contacts->contains(name))
+        m_contacts->setLastMessage(name, preview(name, messages.last()));
+    if (conversation == m_store.active())
+        m_chatView->replaceMessages(messages);
+}
+
+QString MainWindow::preview(const QString &name, const ChatMessage &message)
+{
+    if (message.outgoing)
+        return QStringLiteral("Vous : ") + message.text;
+    if (name.startsWith(QLatin1Char('#')))
+        return message.from + QStringLiteral(" : ") + message.text; // salon : qui a écrit
+    return message.text;
 }
 
 void MainWindow::onInputSubmitted(const QString &input)
@@ -369,12 +393,7 @@ void MainWindow::onMessageAdded(const QString &conversation, const QString &name
     // (Un salon a toujours sa ligne : elle est créée quand on le rejoint.)
     if (!m_contacts->contains(name))
         m_contacts->addConversation(name);
-    QString preview = message.text;
-    if (message.outgoing)
-        preview.prepend(QStringLiteral("Vous : "));
-    else if (name.startsWith(QLatin1Char('#')))
-        preview.prepend(message.from + QStringLiteral(" : ")); // salon : qui a écrit
-    m_contacts->setLastMessage(name, preview);
+    m_contacts->setLastMessage(name, preview(name, message));
 
     if (conversation == m_store.active()) {
         m_chatView->appendMessage(message);
@@ -408,6 +427,8 @@ void MainWindow::onRequestFailed(const QString &request, const QString &code, co
     } else if (request == Type::PrivateMsg) {
         m_pendingOpen.clear();
         m_chatView->showNotice(message, true); // ex. « Cet utilisateur est hors ligne »
+    } else if (request == Type::History) {
+        // Historique indisponible : la conversation reste utilisable, rien à signaler.
     } else if (request == Type::Join || request == Type::Leave || request == Type::RoomMsg) {
         m_chatView->showNotice(message, true); // ex. « Vous n'êtes pas membre de ce salon »
     }

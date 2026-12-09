@@ -59,6 +59,7 @@ empreinte PBKDF2-SHA256 (100 000 itérations).
 | bob : `/msg alice Réponse par commande` | Le message part et la conversation s'ouvre |
 | alice écrit `<b>gras</b>` | Le texte s'affiche tel quel (jamais interprété comme du HTML) |
 | bob se déconnecte ; alice lui écrit | Avis « Cet utilisateur est hors ligne », aucune bulle |
+| alice se déconnecte puis se reconnecte, ouvre la conversation avec bob | Les messages précédents réapparaissent (historique F8) |
 
 ## 5. Salons (F6)
 
@@ -141,5 +142,6 @@ toute la démonstration ci-dessus tourne depuis `dist/`).
 ## Limites à annoncer
 
 - Pas de chiffrement (TLS = extension F9) : mots de passe en clair sur le réseau.
-- Historique des messages en mémoire seulement (perdu à la déconnexion ; F8 = extension).
+- Historique (F8) : messages privés stockés en clair dans `esaip.db` ; pas d'historique
+  pour les salons.
 - Salons non persistants : ils disparaissent quand le dernier membre part.

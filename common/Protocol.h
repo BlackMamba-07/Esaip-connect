@@ -26,6 +26,9 @@ constexpr int MaxLineSize = 16 * 1024;
 
 constexpr int MaxSearchResults = 20;
 
+// Nombre de messages renvoyés au plus par une demande d'historique (F8).
+constexpr int MaxHistoryMessages = 50;
+
 QString applicationName();
 
 // Valeurs possibles du champ "type".
@@ -41,6 +44,7 @@ inline const QString PrivateMsg = QStringLiteral("private_msg");
 inline const QString Join = QStringLiteral("join");
 inline const QString Leave = QStringLiteral("leave");
 inline const QString RoomMsg = QStringLiteral("room_msg");
+inline const QString History = QStringLiteral("history");
 inline const QString Quit = QStringLiteral("quit");
 inline const QString Ok = QStringLiteral("ok");
 inline const QString Error = QStringLiteral("error");
@@ -96,12 +100,22 @@ QJsonObject joinRequest(const QString &room);
 QJsonObject leaveRequest(const QString &room);
 QJsonObject roomMessageRequest(const QString &room, const QString &text);
 QJsonObject quitRequest();
+QJsonObject historyRequest(const QString &with);
 
 // --- Messages du serveur vers le client ---
 struct ContactInfo
 {
     QString pseudo;
     bool online = false;
+};
+
+// Un message privé de l'historique (F8).
+struct HistoryMessage
+{
+    QString from;
+    QString to;
+    QString text;
+    QDateTime time; // UTC
 };
 
 QJsonObject okReply(const QString &request);
@@ -115,6 +129,8 @@ QJsonObject joinEvent(const QString &room, const QString &pseudo, const QStringL
 QJsonObject leaveEvent(const QString &room, const QString &pseudo);
 QJsonObject roomMessageEvent(const QString &room, const QString &from,
                              const QString &text, const QDateTime &time);
+// with : l'autre personne ; messages du plus ancien au plus récent.
+QJsonObject historyReply(const QString &with, const QList<HistoryMessage> &messages);
 
 // --- Lecture des listes reçues ---
 
@@ -124,7 +140,12 @@ QStringList toStringList(const QJsonValue &array);
 // Champ "list" d'un message {"type":"contacts"}.
 QList<ContactInfo> parseContactList(const QJsonObject &message);
 
+// Champ "messages" d'un message {"type":"history"} ; les éléments
+// incomplets sont ignorés, une heure illisible est remplacée par "maintenant".
+QList<HistoryMessage> parseHistory(const QJsonObject &message);
+
 } // namespace Protocol
 
 // Permet de transporter une liste de contacts dans un signal Qt.
 Q_DECLARE_METATYPE(Protocol::ContactInfo)
+Q_DECLARE_METATYPE(Protocol::HistoryMessage)

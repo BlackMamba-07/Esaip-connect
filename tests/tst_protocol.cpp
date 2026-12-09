@@ -149,6 +149,29 @@ private slots:
         QCOMPARE(parseContactList(json(R"({"type":"contacts","list":[{"online":true},5]})")).size(), 0);
     }
 
+    // F8 : demande et réponse d'historique, telles que validées pour le protocole.
+    void historyMatchesSpec()
+    {
+        const QDateTime t1(QDate(2026, 12, 2), QTime(14, 5), QTimeZone::UTC);
+        const QDateTime t2(QDate(2026, 12, 2), QTime(14, 6), QTimeZone::UTC);
+        QCOMPARE(transmit(historyRequest("bob")), json(R"({"type":"history","with":"bob"})"));
+        const QJsonObject reply = transmit(historyReply("bob", {{"alice", "bob", "Salut !", t1},
+                                                               {"bob", "alice", "Coucou", t2}}));
+        QCOMPARE(reply, json(R"({"type":"history","with":"bob","messages":[)"
+                             R"({"from":"alice","to":"bob","text":"Salut !","time":"2026-12-02T14:05:00Z"},)"
+                             R"({"from":"bob","to":"alice","text":"Coucou","time":"2026-12-02T14:06:00Z"}]})"));
+
+        const QList<HistoryMessage> parsed = parseHistory(reply);
+        QCOMPARE(parsed.size(), 2);
+        QCOMPARE(parsed[1].from, QStringLiteral("bob"));
+        QCOMPARE(parsed[1].time, t2);
+        // Éléments incomplets ignorés ; heure illisible remplacée.
+        const QList<HistoryMessage> partial = parseHistory(json(
+            R"({"messages":[{"from":"a","to":"b"},7,{"from":"a","to":"b","text":"x","time":"hier"}]})"));
+        QCOMPARE(partial.size(), 1);
+        QVERIFY(partial[0].time.isValid());
+    }
+
     void timeIsAlwaysUtc()
     {
         // 15h05 à Paris (UTC+1 en décembre) = 14h05 UTC.

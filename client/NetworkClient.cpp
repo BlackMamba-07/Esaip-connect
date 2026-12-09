@@ -109,6 +109,11 @@ void NetworkClient::sendRoomMessage(const QString &room, const QString &text)
     send(roomMessageRequest(room, text));
 }
 
+void NetworkClient::requestHistory(const QString &with)
+{
+    send(historyRequest(with));
+}
+
 void NetworkClient::onConnected()
 {
     m_connectTimer->stop();
@@ -157,6 +162,8 @@ void NetworkClient::dispatch(const QJsonObject &message)
                && hasString(message, "text")) {
         emit roomMessageReceived(message.value("room").toString(), message.value("from").toString(),
                                  message.value("text").toString(), readTime(message));
+    } else if (type == Type::History && hasString(message, "with")) {
+        emit historyReceived(message.value("with").toString(), parseHistory(message));
     }
 }
 

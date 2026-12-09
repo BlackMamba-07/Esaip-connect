@@ -421,6 +421,42 @@ private slots:
         QCOMPARE(bubbles(alice).size(), 1);
     }
 
+    // --- F8 : historique ---
+
+    // Alice écrit à Bob, se déconnecte, revient (nouvelle fenêtre) :
+    // en ouvrant la conversation, elle retrouve ses messages.
+    void historyShownAfterReconnect()
+    {
+        User bob;
+        QVERIFY(signIn(bob, port(), "bob"));
+        {
+            User alice;
+            QVERIFY(signIn(alice, port(), "alice"));
+            QVERIFY(addContactThroughUi(alice, "bo", "bob"));
+            alice.contacts()->select("bob");
+            typeAndSend(alice, "Message à retrouver");
+            QTRY_COMPARE_WITH_TIMEOUT(bubbles(alice).size(), 1, TimeoutMs);
+            QTRY_COMPARE_WITH_TIMEOUT(bob.contacts()->unread("alice"), 1, TimeoutMs);
+            alice.client->disconnectFromServer();
+            QTRY_COMPARE_WITH_TIMEOUT(m_server->onlineCount(), 1, TimeoutMs);
+        }
+
+        User alice; // nouvelle session : la mémoire du client est vide
+        QSignalSpy connected(alice.client.get(), &NetworkClient::connected);
+        QSignalSpy contacts(alice.client.get(), &NetworkClient::contactsReceived);
+        alice.client->connectToServer("127.0.0.1", port());
+        QVERIFY(connected.wait(TimeoutMs));
+        alice.window->setCurrentUser("alice");
+        alice.window->show();
+        alice.client->login("alice", "motdepasse");
+        QVERIFY(contacts.wait(TimeoutMs));
+
+        alice.contacts()->select("bob");
+        QTRY_COMPARE_WITH_TIMEOUT(bubbles(alice).size(), 1, TimeoutMs);
+        QCOMPARE(bubbles(alice).first()->text(), QStringLiteral("Message à retrouver"));
+        QVERIFY(bubbles(alice).first()->isOutgoing());
+    }
+
     void invalidRoomNameShowsNotice()
     {
         User alice;
