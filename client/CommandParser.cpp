@@ -55,6 +55,17 @@ Command CommandParser::parse(const QString &input)
         }
         command.type = Command::Type::Join;
         command.target = room;
+    } else if (name == "/leave") {
+        QString room;
+        QString extra;
+        splitFirstWord(rest, room, extra);
+        if (room.isEmpty() || !extra.isEmpty()) {
+            command.type = Command::Type::Invalid;
+            command.text = QStringLiteral("Usage : /leave salon");
+            return command;
+        }
+        command.type = Command::Type::Leave;
+        command.target = room;
     } else if (name == "/quit") {
         command.type = Command::Type::Quit;
     } else if (name == "/help" || name == "/aide") {
@@ -71,6 +82,7 @@ QString CommandParser::helpText()
     return QStringLiteral("Commandes disponibles :\n"
                           "/msg pseudo texte : envoyer un message privé\n"
                           "/join salon : rejoindre un salon\n"
+                          "/leave salon : quitter un salon\n"
                           "/quit : se déconnecter\n"
                           "/help : afficher cette aide");
 }

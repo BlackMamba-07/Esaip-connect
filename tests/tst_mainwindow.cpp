@@ -6,12 +6,14 @@
 #include <QListWidget>
 #include <QLoggingCategory>
 #include <QPushButton>
+#include <QSpinBox>
 
 #include <memory>
 
 #include "ChatServer.h"
 #include "ContactListWidget.h"
 #include "Database.h"
+#include "LoginWindow.h"
 #include "MainWindow.h"
 #include "MessageBubble.h"
 #include "NetworkClient.h"
@@ -455,6 +457,36 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(bubbles(alice).size(), 1, TimeoutMs);
         QCOMPARE(bubbles(alice).first()->text(), QStringLiteral("Message à retrouver"));
         QVERIFY(bubbles(alice).first()->isOutgoing());
+    }
+
+    // /leave : même effet que le bouton ; hors du salon, avis du serveur.
+    void leaveCommand()
+    {
+        User alice;
+        QVERIFY(signIn(alice, port(), "alice"));
+        typeAndSend(alice, "/join reseau");
+        QTRY_VERIFY_WITH_TIMEOUT(alice.contacts()->contains("#reseau"), TimeoutMs);
+        typeAndSend(alice, "/leave RESEAU");
+        QTRY_VERIFY_WITH_TIMEOUT(!alice.contacts()->contains("#reseau"), TimeoutMs);
+        typeAndSend(alice, "/leave reseau");
+        auto *notice = alice.child<QLabel>("chatNotice");
+        QTRY_COMPARE_WITH_TIMEOUT(notice->text(), errorMessage(ErrorCode::NotInRoom), TimeoutMs);
+    }
+
+    // Le profil affiche le pseudo tel qu'enregistré, pas tel que tapé.
+    void profileShowsStoredPseudo()
+    {
+        User alice;
+        QVERIFY(signIn(alice, port(), "Alice", false)); // compte « Alice »
+        LoginWindow login(alice.client.get());
+        QSignalSpy loggedIn(&login, &LoginWindow::loggedIn);
+        login.findChild<QSpinBox *>("portSpin")->setValue(port());
+        login.findChild<QLineEdit *>("pseudoEdit")->setText("aLiCe");
+        login.findChild<QLineEdit *>("passwordEdit")->setText("motdepasse");
+        QTest::mouseClick(login.findChild<QPushButton *>("loginButton"), Qt::LeftButton);
+        QVERIFY(loggedIn.wait(TimeoutMs));
+        alice.window->setCurrentUser(loggedIn.first().at(0).toString());
+        QCOMPARE(alice.child<QLabel>("profileName")->text(), QStringLiteral("Alice"));
     }
 
     void invalidRoomNameShowsNotice()

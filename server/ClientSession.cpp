@@ -274,7 +274,7 @@ void ClientSession::handleLogin(const QJsonObject &message)
     m_pseudo = *pseudo;
     m_authenticated = true;
     qInfo().noquote() << m_pseudo << "connecté depuis" << peerAddress();
-    send(okReply(Type::Login));
+    send(loginOkReply(m_pseudo));
     // Comme sur la figure 4 : liste des contacts avec leur statut, puis
     // annonce « en ligne » à ceux qui ont ce compte dans leurs contacts.
     sendContactList();

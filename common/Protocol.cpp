@@ -131,6 +131,11 @@ QJsonObject okReply(const QString &request)
     return {{"type", Type::Ok}, {"request", request}};
 }
 
+QJsonObject loginOkReply(const QString &pseudo)
+{
+    return {{"type", Type::Ok}, {"request", Type::Login}, {"pseudo", pseudo}};
+}
+
 QJsonObject errorReply(const QString &request, const QString &code)
 {
     return {{"type", Type::Error},

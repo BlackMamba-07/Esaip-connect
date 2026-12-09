@@ -96,7 +96,7 @@ private:
     std::unique_ptr<TestClient> loggedInClient(const QString &pseudo)
     {
         auto client = connectClient();
-        if (!client || registerAndLogin(*client, pseudo) != okReply(Type::Login))
+        if (!client || registerAndLogin(*client, pseudo) != loginOkReply(pseudo))
             return nullptr;
         client->receive(); // liste des contacts
         return client;
@@ -132,7 +132,7 @@ private slots:
         client->send(registerRequest("alice", "motdepasse"));
         QCOMPARE(client->receive(), okReply(Type::Register));
         client->send(loginRequest("alice", "motdepasse"));
-        QCOMPARE(client->receive(), okReply(Type::Login));
+        QCOMPARE(client->receive(), loginOkReply("alice"));
         QVERIFY(m_server->isOnline("alice"));
     }
 
@@ -143,7 +143,7 @@ private slots:
         client->send(registerRequest("Alice", "motdepasse"));
         client->receive();
         client->send(loginRequest("ALICE", "motdepasse"));
-        QCOMPARE(client->receive(), okReply(Type::Login));
+        QCOMPARE(client->receive(), loginOkReply("Alice")); // casse d'origine renvoyée
     }
 
     // T01 : créer deux fois le même pseudo.
@@ -207,7 +207,7 @@ private slots:
         auto first = connectClient();
         auto second = connectClient();
         QVERIFY(first && second);
-        QCOMPARE(registerAndLogin(*first, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*first, "alice"), loginOkReply("alice"));
         second->send(loginRequest("alice", "motdepasse"));
         QCOMPARE(second->receive(), errorReply(Type::Login, ErrorCode::AlreadyConnected));
     }
@@ -217,7 +217,7 @@ private slots:
     {
         auto first = connectClient();
         QVERIFY(first);
-        QCOMPARE(registerAndLogin(*first, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*first, "alice"), loginOkReply("alice"));
         first->abort();
         QTRY_COMPARE_WITH_TIMEOUT(m_server->onlineCount(), 0, TimeoutMs);
         QTRY_COMPARE_WITH_TIMEOUT(m_server->sessionCount(), 0, TimeoutMs);
@@ -225,14 +225,14 @@ private slots:
         auto second = connectClient();
         QVERIFY(second);
         second->send(loginRequest("alice", "motdepasse"));
-        QCOMPARE(second->receive(), okReply(Type::Login));
+        QCOMPARE(second->receive(), loginOkReply("alice"));
     }
 
     void quitClosesConnection()
     {
         auto client = connectClient();
         QVERIFY(client);
-        QCOMPARE(registerAndLogin(*client, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*client, "alice"), loginOkReply("alice"));
         client->send(quitRequest());
         QVERIFY(client->waitDisconnected());
         QTRY_COMPARE_WITH_TIMEOUT(m_server->onlineCount(), 0, TimeoutMs);
@@ -278,7 +278,7 @@ private slots:
         QTest::qWait(50);
         client->sendRaw(reg.mid(10) + encode(loginRequest("alice", "motdepasse")));
         QCOMPARE(client->receive(), okReply(Type::Register));
-        QCOMPARE(client->receive(), okReply(Type::Login));
+        QCOMPARE(client->receive(), loginOkReply("alice"));
     }
 
     // --- Phase 4 : recherche, contacts, statuts ---
@@ -288,7 +288,7 @@ private slots:
     {
         auto client = connectClient();
         QVERIFY(client);
-        QCOMPARE(registerAndLogin(*client, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*client, "alice"), loginOkReply("alice"));
         QCOMPARE(client->receive(), contactList({}));
     }
 
@@ -300,7 +300,7 @@ private slots:
             client->send(registerRequest(p, "motdepasse"));
             client->receive();
         }
-        QCOMPARE(registerAndLogin(*client, "bobby"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*client, "bobby"), loginOkReply("bobby"));
         client->receive(); // liste des contacts
         client->send(searchRequest("bo"));
         QCOMPARE(client->receive(), searchResult({"bob", "boris"}));
@@ -314,7 +314,7 @@ private slots:
         QVERIFY(client);
         client->send(registerRequest("bob", "motdepasse"));
         client->receive();
-        QCOMPARE(registerAndLogin(*client, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*client, "alice"), loginOkReply("alice"));
         client->receive();
 
         client->send(addContactRequest("inconnu"));
@@ -339,14 +339,14 @@ private slots:
         QVERIFY(alice && bob);
         bob->send(registerRequest("bob", "motdepasse"));
         QCOMPARE(bob->receive(), okReply(Type::Register));
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
         alice->send(addContactRequest("bob"));
         alice->receive();
         QCOMPARE(alice->receive(), contactList({{"bob", false}}));
 
         bob->send(loginRequest("bob", "motdepasse"));
-        QCOMPARE(bob->receive(), okReply(Type::Login));
+        QCOMPARE(bob->receive(), loginOkReply("bob"));
         QCOMPARE(alice->receive(), statusEvent("bob", true));
 
         bob->abort(); // fermeture brutale
@@ -359,9 +359,9 @@ private slots:
         auto alice = connectClient();
         auto bob = connectClient();
         QVERIFY(alice && bob);
-        QCOMPARE(registerAndLogin(*bob, "bob"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*bob, "bob"), loginOkReply("bob"));
         bob->receive();
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
         alice->send(addContactRequest("bob"));
         alice->receive();
@@ -386,7 +386,7 @@ private slots:
         QVERIFY(alice && bob && carol);
         for (auto *c : {alice.get(), bob.get(), carol.get()}) {
             const QString name = c == alice.get() ? "alice" : c == bob.get() ? "bob" : "carol";
-            QCOMPARE(registerAndLogin(*c, name), okReply(Type::Login));
+            QCOMPARE(registerAndLogin(*c, name), loginOkReply(name));
             c->receive(); // liste des contacts
         }
 
@@ -423,9 +423,9 @@ private slots:
         auto alice = connectClient();
         auto bob = connectClient();
         QVERIFY(alice && bob);
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
-        QCOMPARE(registerAndLogin(*bob, "Bob"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*bob, "Bob"), loginOkReply("Bob"));
         bob->receive();
         alice->send(privateMessageRequest("BOB", "hey"));
         QCOMPARE(bob->receive().value("to").toString(), QStringLiteral("Bob")); // casse d'origine
@@ -442,7 +442,7 @@ private slots:
         alice->send(privateMessageRequest("bob", "avant login"));
         QCOMPARE(alice->receive(), errorReply(Type::PrivateMsg, ErrorCode::NotAuthenticated));
 
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
 
         alice->send(privateMessageRequest("bob", "Tu es là ?"));
@@ -462,9 +462,9 @@ private slots:
         auto alice = connectClient();
         auto bob = connectClient();
         QVERIFY(alice && bob);
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
-        QCOMPARE(registerAndLogin(*bob, "bob"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*bob, "bob"), loginOkReply("bob"));
         bob->receive();
         // 2 000 caractères accentués : plus de 2 000 octets, toujours sous 16 Ko.
         const QString text(2000, QChar(u'é'));
@@ -585,7 +585,7 @@ private slots:
         QVERIFY(alice);
         alice->send(joinRequest("reseau"));
         QCOMPARE(alice->receive(), errorReply(Type::Join, ErrorCode::NotAuthenticated));
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
 
         for (const QString &bad : QStringList{"a", QString(31, 'x'), "mon salon", "salon!", "réseau"}) {
@@ -636,7 +636,7 @@ private slots:
                 QVERIFY2(reply.value("type").toString() == Type::Error, line.constData());
             }
             if (pass == 0) {
-                QCOMPARE(registerAndLogin(*victim, "alice"), okReply(Type::Login));
+                QCOMPARE(registerAndLogin(*victim, "alice"), loginOkReply("alice"));
                 victim->receive();
             }
         }
@@ -737,7 +737,7 @@ private slots:
         QVERIFY(alice);
         alice->send(historyRequest("bob"));
         QCOMPARE(alice->receive(), errorReply(Type::History, ErrorCode::NotAuthenticated));
-        QCOMPARE(registerAndLogin(*alice, "alice"), okReply(Type::Login));
+        QCOMPARE(registerAndLogin(*alice, "alice"), loginOkReply("alice"));
         alice->receive();
         alice->send(historyRequest("personne"));
         QCOMPARE(alice->receive(), errorReply(Type::History, ErrorCode::UserNotFound));
@@ -756,7 +756,7 @@ private slots:
             QVERIFY(clients.back());
         }
         for (int i = 0; i < 10; ++i)
-            QCOMPARE(registerAndLogin(*clients[i], QStringLiteral("user%1").arg(i)), okReply(Type::Login));
+            QCOMPARE(registerAndLogin(*clients[i], QStringLiteral("user%1").arg(i)), loginOkReply(QStringLiteral("user%1").arg(i)));
         QCOMPARE(m_server->onlineCount(), 10);
     }
 };

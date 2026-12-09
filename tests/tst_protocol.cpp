@@ -114,7 +114,9 @@ private slots:
         const QDateTime t1(QDate(2026, 12, 2), QTime(14, 5), QTimeZone::UTC);
         const QDateTime t2(QDate(2026, 12, 2), QTime(14, 6), QTimeZone::UTC);
 
-        QCOMPARE(transmit(okReply("login")), json(R"({"type":"ok","request":"login"})"));
+        QCOMPARE(transmit(okReply("register")), json(R"({"type":"ok","request":"register"})"));
+        QCOMPARE(transmit(loginOkReply("Alice")),
+                 json(R"({"type":"ok","request":"login","pseudo":"Alice"})"));
         QCOMPARE(transmit(errorReply("login", ErrorCode::BadCredentials)),
                  json(R"({"type":"error","request":"login","code":"BAD_CREDENTIALS","message":"Identifiants incorrects"})"));
         QCOMPARE(transmit(searchResult({"bob", "boris"})),

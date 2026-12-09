@@ -10,6 +10,7 @@ struct Command
         Text,           // message pour la conversation ouverte
         PrivateMessage, // /msg pseudo texte
         Join,           // /join salon
+        Leave,          // /leave salon
         Quit,           // /quit
         Help,           // /help, ou commande inconnue (target = la commande)
         Invalid         // commande connue mal utilisée (text = rappel d'usage)

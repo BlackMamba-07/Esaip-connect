@@ -33,6 +33,8 @@ public:
 
     bool isConnected() const;
     bool isConnectedTo(const QString &host, quint16 port) const;
+    // Pseudo renvoyé par le serveur au dernier login réussi (casse d'origine).
+    QString loggedInPseudo() const;
 
     void send(const QJsonObject &message);
     void registerAccount(const QString &pseudo, const QString &password);
@@ -89,4 +91,5 @@ private:
     quint16 m_port = 0;
     bool m_connecting = false;
     bool m_wasConnected = false;
+    QString m_loggedInPseudo;
 };

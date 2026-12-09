@@ -109,6 +109,21 @@ private slots:
         QVERIFY(m_server->isOnline("alice"));
     }
 
+    // Connexion en tapant « ALICE » pour le compte « Alice » : la fenêtre
+    // reçoit le pseudo tel qu'enregistré, renvoyé par le serveur.
+    void loginGivesStoredPseudoCase()
+    {
+        QSignalSpy loggedIn(m_window.get(), &LoginWindow::loggedIn);
+        fill("Alice", "motdepasse");
+        click("registerButton");
+        QVERIFY(waitIdle());
+        child<QLineEdit>("pseudoEdit")->setText("ALICE");
+        QTest::keyClicks(child<QLineEdit>("passwordEdit"), "motdepasse");
+        click("loginButton");
+        QVERIFY(loggedIn.wait(TimeoutMs));
+        QCOMPARE(loggedIn.first().at(0).toString(), QStringLiteral("Alice"));
+    }
+
     void enterKeyLogsIn()
     {
         QSignalSpy loggedIn(m_window.get(), &LoginWindow::loggedIn);

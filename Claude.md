@@ -93,7 +93,8 @@ Transport TCP, port par défaut **5050** (modifiable). Chaque message est un obj
 ```
 ### Serveur vers client
 ```json
-{"type":"ok","request":"login"}
+{"type":"ok","request":"register"}
+{"type":"ok","request":"login","pseudo":"alice"}
 {"type":"error","request":"login","code":"BAD_CREDENTIALS","message":"Identifiants incorrects"}
 {"type":"search_result","users":["bob","boris"]}
 {"type":"contacts","list":[{"pseudo":"bob","online":true}]}
@@ -111,6 +112,8 @@ Codes d'erreur : `BAD_FORMAT`, `NOT_AUTHENTICATED`, `INVALID_PSEUDO`, `WEAK_PASS
 - Après `register` réussi, l'utilisateur doit se connecter avec `login`.
 - Le serveur fixe l'expéditeur et l'heure (UTC) ; il ignore tout `from` envoyé par un client. Le client affiche l'heure locale.
 - `private_msg` est envoyé au destinataire et renvoyé à l'expéditeur : la bulle s'affiche à cette réception.
+- La réponse `ok` à un `login` porte le pseudo tel qu'enregistré (casse d'origine), affiché par le client.
+- `/leave salon` envoie `leave`, comme le bouton « Quitter le salon ».
 - `history` (F8) : les 50 derniers messages privés entre l'utilisateur connecté et `with`, du plus ancien au plus récent ; seuls les messages délivrés sont enregistrés ; pas d'historique pour les salons.
 - Un `recv` n'est pas un message : accumuler dans LineBuffer et traiter chaque ligne complète.
 

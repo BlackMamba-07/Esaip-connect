@@ -230,7 +230,11 @@ void LoginWindow::onRequestSucceeded(const QString &request)
         showInfo(QStringLiteral("Compte créé. Saisissez votre mot de passe pour vous connecter."));
         m_passwordEdit->setFocus();
     } else if (request == Type::Login && m_pending == Action::Login) {
-        const QString pseudo = m_pseudoEdit->text().trimmed();
+        // Pseudo tel qu'enregistré (« alice » même si on a tapé « ALICE ») ;
+        // à défaut (ancien serveur), celui qui a été saisi.
+        QString pseudo = m_client->loggedInPseudo();
+        if (pseudo.isEmpty())
+            pseudo = m_pseudoEdit->text().trimmed();
         finish();
         m_passwordEdit->clear();
         setMessage(QString(), "info");

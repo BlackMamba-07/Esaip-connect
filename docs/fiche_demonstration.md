@@ -32,7 +32,7 @@ fenêtres client côte à côte.
 | Essayer de recréer `Alice` | « Ce pseudo est déjà utilisé » (unicité sans tenir compte de la casse) |
 | Pseudo `al` ou mot de passe `court` | Message d'erreur immédiat, rien n'est envoyé |
 | Mot de passe `mauvais123`, **Se connecter** | « Identifiants incorrects » ✅ *critère : mauvais mot de passe refusé* |
-| Bon mot de passe, **Se connecter** | Fenêtre principale « ESAIP Connect - alice » ✅ *critère : compte créé puis connexion* |
+| Bon mot de passe (pseudo tapé `ALICE`), **Se connecter** | Fenêtre principale « ESAIP Connect - alice » : le pseudo garde sa casse d'origine ✅ *critère : compte créé puis connexion* |
 | Client 2 et client 3 : créer et connecter `bob` et `carol` | Idem ; la console du serveur journalise chaque connexion |
 
 *À dire* : le mot de passe n'est jamais stocké : le serveur garde un sel aléatoire et une
@@ -70,6 +70,7 @@ empreinte PBKDF2-SHA256 (100 000 itérations).
 | carol : `/join RESEAU` | Même salon (nom mis en minuscules) : « 3 membres » chez tous |
 | carol : « Bonjour à tous » | Bulle chez les trois, avec le nom **carol** au-dessus chez alice et bob ✅ *critère : message de salon reçu par tous ses membres* |
 | bob : **Quitter le salon** | La ligne disparaît chez bob ; « 2 membres » chez alice et carol |
+| carol : `/leave reseau` | Même effet que le bouton : « 1 membre : alice » chez alice |
 
 ## 6. Commandes (critère `/join`, `/msg`, `/quit`)
 

@@ -56,7 +56,7 @@ Ctrl+C l'arrête proprement. Lancé depuis Git Bash, définir d'abord
 - Rechercher un utilisateur, l'ajouter aux contacts : son statut (en ligne / hors ligne)
   se met à jour en temps réel.
 - Cliquer sur un contact pour discuter ; bouton « Rejoindre un salon » pour les salons.
-- Commandes dans le champ de saisie : `/msg pseudo texte`, `/join salon`, `/quit`, `/help`.
+- Commandes dans le champ de saisie : `/msg pseudo texte`, `/join salon`, `/leave salon`, `/quit`, `/help`.
 
 ## Livraison (PC sans Qt)
 

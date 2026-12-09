@@ -260,6 +260,13 @@ void MainWindow::onInputSubmitted(const QString &input)
     case Command::Type::Join:
         requestJoin(command.target);
         break;
+    case Command::Type::Leave:
+        // Le serveur répond NOT_IN_ROOM si on n'est pas membre (avis affiché).
+        if (Validation::isValidRoomName(command.target))
+            m_client->leaveRoom(Validation::normalizeRoomName(command.target));
+        else
+            m_chatView->showNotice(errorMessage(ErrorCode::InvalidRoom), true);
+        break;
     case Command::Type::Quit:
         emit logoutRequested();
         break;

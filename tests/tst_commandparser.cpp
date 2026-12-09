@@ -29,6 +29,10 @@ private slots:
         QTest::newRow("join") << "/join reseau" << Type::Join << "reseau" << "";
         QTest::newRow("join sans salon") << "/join" << Type::Invalid << "" << "Usage : /join salon";
         QTest::newRow("join deux mots") << "/join mon salon" << Type::Invalid << "" << "Usage : /join salon";
+        QTest::newRow("leave") << "/leave reseau" << Type::Leave << "reseau" << "";
+        QTest::newRow("leave majuscules") << "/LEAVE Reseau" << Type::Leave << "Reseau" << "";
+        QTest::newRow("leave sans salon") << "/leave" << Type::Invalid << "" << "Usage : /leave salon";
+        QTest::newRow("leave deux mots") << "/leave a b" << Type::Invalid << "" << "Usage : /leave salon";
         QTest::newRow("quit") << "/quit" << Type::Quit << "" << "";
         QTest::newRow("help") << "/help" << Type::Help << "" << "";
         QTest::newRow("aide") << "/aide" << Type::Help << "" << "";
@@ -52,7 +56,7 @@ private slots:
     void helpListsAllCommands()
     {
         const QString help = CommandParser::helpText();
-        for (const char *name : {"/msg", "/join", "/quit", "/help"})
+        for (const char *name : {"/msg", "/join", "/leave", "/quit", "/help"})
             QVERIFY2(help.contains(name), name);
     }
 };

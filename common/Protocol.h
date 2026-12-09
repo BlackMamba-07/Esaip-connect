@@ -119,6 +119,9 @@ struct HistoryMessage
 };
 
 QJsonObject okReply(const QString &request);
+// Réponse à un login réussi : porte le pseudo tel qu'enregistré (casse
+// d'origine), car on peut se connecter en tapant « ALICE » pour « alice ».
+QJsonObject loginOkReply(const QString &pseudo);
 QJsonObject errorReply(const QString &request, const QString &code);
 QJsonObject searchResult(const QStringList &users);
 QJsonObject contactList(const QList<ContactInfo> &contacts);

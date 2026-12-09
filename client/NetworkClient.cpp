@@ -28,6 +28,7 @@ void NetworkClient::connectToServer(const QString &host, quint16 port)
     m_wasConnected = false;
     m_socket->abort();
     m_buffer.clear();
+    m_loggedInPseudo.clear();
 
     m_host = host;
     m_port = port;
@@ -56,6 +57,11 @@ bool NetworkClient::isConnected() const
 bool NetworkClient::isConnectedTo(const QString &host, quint16 port) const
 {
     return isConnected() && m_host == host && m_port == port;
+}
+
+QString NetworkClient::loggedInPseudo() const
+{
+    return m_loggedInPseudo;
 }
 
 void NetworkClient::send(const QJsonObject &message)
@@ -138,6 +144,8 @@ void NetworkClient::dispatch(const QJsonObject &message)
 {
     const QString type = message.value("type").toString();
     if (type == Type::Ok) {
+        if (message.value("request").toString() == Type::Login && hasString(message, "pseudo"))
+            m_loggedInPseudo = message.value("pseudo").toString(); // avant le signal
         emit requestSucceeded(message.value("request").toString());
     } else if (type == Type::Error) {
         emit requestFailed(message.value("request").toString(),
