@@ -109,3 +109,5 @@ Extension F9 (TLS) non réalisée.
 - [x] Phase 7 : robustesse, style final, livraison
 - [x] Extension F8 : historique des messages privés
 - [x] Identité visuelle : logo dans l'interface, icône et version des exécutables
+- [x] Animations : chargement à la connexion et de l'historique, fondus, bulles glissantes,
+      secousse sur erreur (`client/Animations`, `client/Spinner`)

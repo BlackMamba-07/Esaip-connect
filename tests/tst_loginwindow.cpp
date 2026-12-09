@@ -13,6 +13,7 @@
 #include "LoginWindow.h"
 #include "NetworkClient.h"
 #include "Protocol.h"
+#include "Spinner.h"
 
 using namespace Protocol;
 
@@ -184,7 +185,13 @@ private slots:
         child<QSpinBox>("portSpin")->setValue(port);
         click("loginButton");
         QVERIFY(!child<QPushButton>("loginButton")->isEnabled()); // occupé pendant l'essai
+        // Chargement visible : le bouton tourne et dit ce qu'il fait.
+        QVERIFY(child<Spinner>("loginSpinner")->isVisible());
+        QVERIFY(!child<Spinner>("registerSpinner")->isVisible());
+        QCOMPARE(child<QPushButton>("loginButton")->text(), QStringLiteral("Connexion…"));
         QVERIFY(waitIdle());
+        QVERIFY(!child<Spinner>("loginSpinner")->isVisible());
+        QCOMPARE(child<QPushButton>("loginButton")->text(), QStringLiteral("Se connecter"));
         QVERIFY2(message().contains("Serveur injoignable") || message().contains("ne répond pas"),
                  qPrintable(message()));
     }

@@ -3,6 +3,8 @@
 #include <QWidget>
 
 class NetworkClient;
+class Spinner;
+class QFrame;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -42,6 +44,8 @@ private:
     void sendPendingAction();
     void finish();
     void setBusy(bool busy);
+    // Erreur : message, puis la carte tremble.
+    void fail(const QString &text);
     void setMessage(const QString &text, const char *kind);
 
     NetworkClient *m_client;
@@ -52,5 +56,8 @@ private:
     QPushButton *m_loginButton;
     QPushButton *m_registerButton;
     QLabel *m_messageLabel;
+    QFrame *m_card = nullptr;
+    Spinner *m_loginSpinner = nullptr;
+    Spinner *m_registerSpinner = nullptr;
     Action m_pending = Action::None;
 };

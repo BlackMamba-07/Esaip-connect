@@ -5,6 +5,7 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
+#include "Animations.h"
 #include "Avatar.h"
 
 namespace {
@@ -168,8 +169,12 @@ void ContactListWidget::setOnline(const QString &pseudo, bool online)
 {
     QListWidgetItem *it = findItem(pseudo);
     if (it && it->data(IsContactRole).toBool()) {
+        const bool changed = it->data(OnlineRole).toBool() != online;
         it->setData(OnlineRole, online);
         refreshRow(it);
+        // La pastille prend sa nouvelle couleur en fondu.
+        if (changed)
+            Animations::fadeIn(itemWidget(it)->findChild<QLabel *>("statusDot"), 400);
     }
 }
 
@@ -184,8 +189,12 @@ void ContactListWidget::setLastMessage(const QString &pseudo, const QString &tex
 void ContactListWidget::setUnread(const QString &pseudo, int count)
 {
     if (QListWidgetItem *it = findItem(pseudo)) {
+        const bool increased = count > it->data(UnreadRole).toInt();
         it->setData(UnreadRole, count);
         refreshRow(it);
+        // Nouveau message non lu : bref halo autour de la pastille.
+        if (increased)
+            Animations::glow(itemWidget(it)->findChild<QLabel *>("unreadBadge"), QColor(0x81, 0xa4, 0xd0));
     }
 }
 

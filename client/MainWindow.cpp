@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "Animations.h"
 #include "AppIcon.h"
 #include "Avatar.h"
 #include "ChatView.h"
@@ -159,6 +160,7 @@ void MainWindow::setCurrentUser(const QString &pseudo)
     m_pendingContact.clear();
     m_pendingOpen.clear();
     m_roomMembers.clear(); // le serveur nous a retiré de nos salons à la déconnexion
+    m_historyPending.clear();
     m_store.reset(pseudo);
     m_profileAvatar->setPseudo(pseudo);
     m_profileName->setText(pseudo);
@@ -231,17 +233,25 @@ void MainWindow::onContactSelected(const QString &pseudo)
     m_chatView->showConversation(pseudo, headerStatus(pseudo), m_store.messages(key));
     // Première ouverture d'une conversation privée : on demande l'historique (F8).
     // Les salons n'ont pas d'historique : ils n'existent que tant qu'ils ont des membres.
-    if (!pseudo.startsWith(QLatin1Char('#')) && m_store.takeHistoryRequest(key))
+    if (!pseudo.startsWith(QLatin1Char('#')) && m_store.takeHistoryRequest(key)) {
+        m_historyPending.insert(key);
         m_client->requestHistory(pseudo);
+    }
+    // Indicateur de chargement tant que l'historique n'est pas arrivé
+    // (aussi si l'on revient sur la conversation avant sa réception).
+    m_chatView->setLoading(m_historyPending.contains(key));
 }
 
 void MainWindow::onHistoryLoaded(const QString &conversation, const QString &name)
 {
+    m_historyPending.remove(conversation);
     const QList<ChatMessage> messages = m_store.messages(conversation);
     if (!messages.isEmpty() && m_contacts->contains(name))
         m_contacts->setLastMessage(name, preview(name, messages.last()));
-    if (conversation == m_store.active())
+    if (conversation == m_store.active()) {
+        m_chatView->setLoading(false);
         m_chatView->replaceMessages(messages);
+    }
 }
 
 QString MainWindow::preview(const QString &name, const ChatMessage &message)
@@ -449,7 +459,10 @@ void MainWindow::onRequestFailed(const QString &request, const QString &code, co
         m_pendingOpen.clear();
         m_chatView->showNotice(message, true); // ex. « Cet utilisateur est hors ligne »
     } else if (request == Type::History) {
-        // Historique indisponible : la conversation reste utilisable, rien à signaler.
+        // Historique indisponible : la conversation reste utilisable, rien à
+        // signaler ; on arrête seulement l'indicateur de chargement.
+        m_historyPending.clear();
+        m_chatView->setLoading(false);
     } else if (request == Type::Join || request == Type::Leave || request == Type::RoomMsg) {
         m_chatView->showNotice(message, true); // ex. « Vous n'êtes pas membre de ce salon »
     }
@@ -461,7 +474,8 @@ void MainWindow::showSidebarMessage(const QString &text, const char *kind)
     m_sidebarMessage->setProperty("kind", kind);
     m_sidebarMessage->style()->unpolish(m_sidebarMessage);
     m_sidebarMessage->style()->polish(m_sidebarMessage);
-    m_sidebarMessage->show();
+    if (m_sidebarMessage->isHidden())
+        Animations::reveal(m_sidebarMessage); // se déplie sous la recherche
 }
 
 void MainWindow::hideSearchResults()

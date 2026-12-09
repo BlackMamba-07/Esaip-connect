@@ -8,8 +8,10 @@
 class Avatar;
 class QLabel;
 class QLineEdit;
+class QPropertyAnimation;
 class QPushButton;
 class QScrollArea;
+class QTimer;
 class QVBoxLayout;
 
 // Partie droite de la fenêtre : en-tête (nom, statut), messages défilants
@@ -22,8 +24,11 @@ public:
     explicit ChatView(QWidget *parent = nullptr);
 
     // Ouvre une conversation et affiche son historique de la session.
+    // Les messages affichés à l'ouverture n'ont pas d'animation individuelle :
+    // c'est la conversation entière qui apparaît en fondu.
     void showConversation(const QString &name, const QString &status,
                           const QList<ChatMessage> &messages);
+    // Nouveau message en direct : la bulle apparaît en glissant, défilement doux.
     void appendMessage(const ChatMessage &message);
     // Réaffiche tous les messages de la conversation ouverte (historique reçu),
     // sans toucher à l'en-tête, à l'avis ni à la saisie.
@@ -40,6 +45,11 @@ public:
     void showNotice(const QString &text, bool error);
     void hideNotice();
 
+    // Indicateur « Chargement de l'historique… ». Affiché seulement si
+    // l'attente dépasse un court délai, pour éviter un clignotement.
+    void setLoading(bool loading);
+    bool isLoading() const;
+
 signals:
     // L'utilisateur a validé sa saisie (Entrée ou bouton Envoyer).
     void inputSubmitted(const QString &text);
@@ -48,11 +58,15 @@ signals:
 
 private:
     void clearMessages();
+    QWidget *addMessage(const ChatMessage &message);
+    void scrollToBottom(int max);
     void addDateSeparatorIfNeeded(const QDateTime &time);
     void submit();
 
     QString m_name;
     QDate m_lastDate;
+    bool m_smoothScroll = false; // vrai après un message en direct
+    bool m_loading = false;
 
     QWidget *m_header;
     Avatar *m_avatar;
@@ -62,6 +76,9 @@ private:
     QScrollArea *m_scrollArea;
     QVBoxLayout *m_messagesLayout;
     QLabel *m_placeholder;
+    QWidget *m_loadingBar;
+    QTimer *m_loadingDelay;
+    QPropertyAnimation *m_scrollAnimation;
     QLabel *m_notice;
     QLineEdit *m_input;
     QPushButton *m_sendButton;

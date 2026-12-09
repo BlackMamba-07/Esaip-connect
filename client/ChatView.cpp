@@ -4,17 +4,24 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QPropertyAnimation>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
+#include "Animations.h"
 #include "Avatar.h"
 #include "MessageBubble.h"
+#include "Spinner.h"
 #include "Validation.h"
 
 namespace {
+
+// En dessous de ce délai, l'historique arrive sans qu'on montre le chargement.
+constexpr int LoadingDelayMs = 150;
 
 QString dateLabel(const QDate &date)
 {
@@ -38,6 +45,9 @@ ChatView::ChatView(QWidget *parent)
     , m_scrollArea(new QScrollArea)
     , m_messagesLayout(nullptr)
     , m_placeholder(new QLabel)
+    , m_loadingBar(new QWidget)
+    , m_loadingDelay(new QTimer(this))
+    , m_scrollAnimation(nullptr)
     , m_notice(new QLabel)
     , m_input(new QLineEdit)
     , m_sendButton(new QPushButton(QStringLiteral("Envoyer")))
@@ -86,7 +96,29 @@ ChatView::ChatView(QWidget *parent)
 
     // Défilement automatique en bas dès que le contenu grandit.
     QScrollBar *bar = m_scrollArea->verticalScrollBar();
-    connect(bar, &QScrollBar::rangeChanged, bar, [bar](int, int max) { bar->setValue(max); });
+    m_scrollAnimation = new QPropertyAnimation(bar, "value", this);
+    m_scrollAnimation->setDuration(Animations::NormalMs);
+    m_scrollAnimation->setEasingCurve(QEasingCurve::OutCubic);
+    connect(bar, &QScrollBar::rangeChanged, this, [this](int, int max) { scrollToBottom(max); });
+
+    // Chargement de l'historique : arc qui tourne et texte, centrés.
+    m_loadingBar->setObjectName("historyLoading");
+    auto *loadingText = new QLabel(QStringLiteral("Chargement de l'historique…"));
+    loadingText->setObjectName("historyLoadingText");
+    auto *loadingLayout = new QHBoxLayout(m_loadingBar);
+    loadingLayout->setContentsMargins(0, 10, 0, 4);
+    loadingLayout->setSpacing(8);
+    loadingLayout->addStretch();
+    loadingLayout->addWidget(new Spinner(16));
+    loadingLayout->addWidget(loadingText);
+    loadingLayout->addStretch();
+    m_loadingBar->hide();
+    m_loadingDelay->setSingleShot(true);
+    m_loadingDelay->setInterval(LoadingDelayMs);
+    connect(m_loadingDelay, &QTimer::timeout, this, [this] {
+        if (m_loading)
+            Animations::reveal(m_loadingBar);
+    });
 
     // Saisie.
     auto *inputBar = new QWidget;
@@ -102,6 +134,7 @@ ChatView::ChatView(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(m_header);
+    layout->addWidget(m_loadingBar);
     layout->addWidget(m_placeholder, 1);
     layout->addWidget(m_scrollArea, 1);
     layout->addWidget(m_notice);
@@ -122,26 +155,73 @@ void ChatView::showConversation(const QString &name, const QString &status,
     m_placeholder->hide();
     m_scrollArea->show();
     hideNotice();
+    setLoading(false);
 
+    m_smoothScroll = false; // ouverture : on arrive directement en bas
     clearMessages();
     for (const ChatMessage &message : messages)
-        appendMessage(message);
+        addMessage(message);
     m_input->setFocus();
+
+    // Changement de conversation en fondu.
+    Animations::fadeIn(m_header);
+    Animations::fadeIn(m_scrollArea);
 }
 
 void ChatView::appendMessage(const ChatMessage &message)
 {
+    m_smoothScroll = true;
+    QWidget *bubble = addMessage(message);
+    // La bulle apparaît et glisse vers son côté (envoyée à droite, reçue à gauche).
+    Animations::fadeIn(bubble);
+    Animations::slideInto(bubble, message.outgoing ? Qt::AlignRight : Qt::AlignLeft);
+}
+
+QWidget *ChatView::addMessage(const ChatMessage &message)
+{
     addDateSeparatorIfNeeded(message.time);
     // Insérée à la fin (le ressort reste en première position). Dans un salon,
     // le nom de l'expéditeur est affiché au-dessus des messages reçus.
-    m_messagesLayout->addWidget(new MessageBubble(message, isRoom()));
+    auto *bubble = new MessageBubble(message, isRoom());
+    m_messagesLayout->addWidget(bubble);
+    return bubble;
 }
 
 void ChatView::replaceMessages(const QList<ChatMessage> &messages)
 {
+    m_smoothScroll = false;
     clearMessages();
     for (const ChatMessage &message : messages)
-        appendMessage(message);
+        addMessage(message);
+}
+
+void ChatView::scrollToBottom(int max)
+{
+    m_scrollAnimation->stop();
+    QScrollBar *bar = m_scrollArea->verticalScrollBar();
+    if (m_smoothScroll && Animations::enabled() && isVisible()) {
+        m_scrollAnimation->setStartValue(bar->value());
+        m_scrollAnimation->setEndValue(max);
+        m_scrollAnimation->start();
+    } else {
+        bar->setValue(max);
+    }
+}
+
+void ChatView::setLoading(bool loading)
+{
+    m_loading = loading;
+    if (loading) {
+        m_loadingDelay->start();
+    } else {
+        m_loadingDelay->stop();
+        m_loadingBar->hide();
+    }
+}
+
+bool ChatView::isLoading() const
+{
+    return m_loading;
 }
 
 void ChatView::setStatusText(const QString &status)
@@ -160,6 +240,7 @@ void ChatView::clear()
         "ou tapez /msg pseudo texte, /join salon."));
     m_placeholder->show();
     hideNotice();
+    setLoading(false);
     m_input->clear();
 }
 
@@ -184,7 +265,9 @@ void ChatView::showNotice(const QString &text, bool error)
     m_notice->setProperty("kind", error ? "error" : "info");
     m_notice->style()->unpolish(m_notice);
     m_notice->style()->polish(m_notice);
-    m_notice->show();
+    // Un avis qui apparaît se déplie ; s'il est déjà affiché, seul le texte change.
+    if (m_notice->isHidden())
+        Animations::reveal(m_notice);
 }
 
 void ChatView::hideNotice()

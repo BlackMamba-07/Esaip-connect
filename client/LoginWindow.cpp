@@ -9,9 +9,11 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
+#include "Animations.h"
 #include "AppIcon.h"
 #include "NetworkClient.h"
 #include "Protocol.h"
+#include "Spinner.h"
 #include "Validation.h"
 
 using namespace Protocol;
@@ -23,6 +25,19 @@ QLabel *fieldLabel(const QString &text)
     auto *label = new QLabel(text);
     label->setObjectName("fieldLabel");
     return label;
+}
+
+// Indicateur de chargement posé à gauche dans un bouton, caché par défaut.
+Spinner *attachSpinner(QPushButton *button, const char *name)
+{
+    auto *spinner = new Spinner(16);
+    spinner->setObjectName(name);
+    spinner->hide();
+    auto *layout = new QHBoxLayout(button);
+    layout->setContentsMargins(14, 0, 0, 0);
+    layout->addWidget(spinner);
+    layout->addStretch();
+    return spinner;
 }
 
 } // namespace
@@ -88,7 +103,11 @@ LoginWindow::LoginWindow(NetworkClient *client, QWidget *parent)
     serverRow->addLayout(hostColumn, 3);
     serverRow->addLayout(portColumn, 1);
 
+    m_loginSpinner = attachSpinner(m_loginButton, "loginSpinner");
+    m_registerSpinner = attachSpinner(m_registerButton, "registerSpinner");
+
     auto *card = new QFrame;
+    m_card = card;
     card->setObjectName("loginCard");
     card->setFixedWidth(400);
     auto *cardLayout = new QVBoxLayout(card);
@@ -175,20 +194,20 @@ void LoginWindow::start(Action action)
     // Contrôle local avant tout envoi : réponse immédiate pour l'utilisateur.
     // Le serveur refait toujours la vérification, c'est lui qui fait foi.
     if (!Validation::isValidPseudo(pseudo)) {
-        showError(errorMessage(ErrorCode::InvalidPseudo));
+        fail(errorMessage(ErrorCode::InvalidPseudo));
         return;
     }
     if (action == Action::Register && !Validation::isValidPassword(password)) {
-        showError(errorMessage(ErrorCode::WeakPassword));
+        fail(errorMessage(ErrorCode::WeakPassword));
         return;
     }
     if (action == Action::Login && password.isEmpty()) {
-        showError(QStringLiteral("Saisissez votre mot de passe."));
+        fail(QStringLiteral("Saisissez votre mot de passe."));
         return;
     }
     const QString host = m_hostEdit->text().trimmed();
     if (host.isEmpty()) {
-        showError(QStringLiteral("Saisissez l'adresse du serveur."));
+        fail(QStringLiteral("Saisissez l'adresse du serveur."));
         return;
     }
 
@@ -223,7 +242,7 @@ void LoginWindow::onConnectionFailed(const QString &reason)
     if (m_pending == Action::None)
         return;
     finish();
-    showError(reason);
+    fail(reason);
 }
 
 void LoginWindow::onDisconnected()
@@ -231,7 +250,7 @@ void LoginWindow::onDisconnected()
     if (m_pending == Action::None)
         return;
     finish();
-    showError(QStringLiteral("La connexion au serveur a été interrompue."));
+    fail(QStringLiteral("La connexion au serveur a été interrompue."));
 }
 
 void LoginWindow::onRequestSucceeded(const QString &request)
@@ -263,13 +282,19 @@ void LoginWindow::onRequestFailed(const QString &request, const QString &code, c
     if (!mine)
         return;
     finish();
-    showError(message);
+    fail(message);
 }
 
 void LoginWindow::finish()
 {
     m_pending = Action::None;
     setBusy(false);
+}
+
+void LoginWindow::fail(const QString &text)
+{
+    showError(text);
+    Animations::shake(m_card);
 }
 
 void LoginWindow::setBusy(bool busy)
@@ -280,10 +305,22 @@ void LoginWindow::setBusy(bool busy)
     m_portSpin->setEnabled(!busy);
     m_pseudoEdit->setEnabled(!busy);
     m_passwordEdit->setEnabled(!busy);
+
+    // Le bouton de l'action en cours tourne et dit ce qu'il fait.
+    const bool loggingIn = busy && m_pending == Action::Login;
+    const bool registering = busy && m_pending == Action::Register;
+    m_loginButton->setText(loggingIn ? QStringLiteral("Connexion…") : QStringLiteral("Se connecter"));
+    m_registerButton->setText(registering ? QStringLiteral("Création du compte…")
+                                          : QStringLiteral("Créer un compte"));
+    m_loginSpinner->setVisible(loggingIn);
+    m_registerSpinner->setVisible(registering);
 }
 
 void LoginWindow::setMessage(const QString &text, const char *kind)
 {
+    // Un nouveau message apparaît en fondu (même texte : rien ne bouge).
+    if (!text.isEmpty() && text != m_messageLabel->text())
+        Animations::fadeIn(m_messageLabel, Animations::FastMs);
     m_messageLabel->setText(text);
     // La couleur dépend de la propriété "kind" (voir style.qss) ; Qt ne
     // réapplique le style après un changement de propriété que si on le lui demande.

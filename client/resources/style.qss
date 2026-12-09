@@ -270,6 +270,16 @@ QFrame#bubble[outgoing="true"] {
     color: rgba(255, 255, 255, 170);
 }
 
+/* Chargement de l'historique (F8). */
+#historyLoading {
+    background-color: #010101;
+}
+
+#historyLoadingText {
+    color: #81a4d0;
+    font-size: 9pt;
+}
+
 /* Avis (aide, erreurs) et saisie. */
 #chatNotice {
     padding: 6px 16px;

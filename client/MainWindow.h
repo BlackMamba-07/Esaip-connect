@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QMainWindow>
+#include <QSet>
 #include <QStringList>
 
 #include "ConversationStore.h"
@@ -74,6 +75,7 @@ private:
     QString m_pendingContact;
     QString m_pendingOpen; // conversation à ouvrir à l'arrivée de l'écho d'un /msg
     QHash<QString, QStringList> m_roomMembers; // salons rejoints -> membres
+    QSet<QString> m_historyPending; // conversations dont l'historique est attendu
 
     QLineEdit *m_searchEdit;
     QTimer *m_searchTimer;

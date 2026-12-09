@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QFile>
 
+#include "Animations.h"
 #include "AppIcon.h"
 #include "LoginWindow.h"
 #include "MainWindow.h"
@@ -27,7 +28,8 @@ int main(int argc, char *argv[])
     // Connexion réussie : on passe à la fenêtre principale.
     QObject::connect(&loginWindow, &LoginWindow::loggedIn, [&](const QString &pseudo) {
         mainWindow.setCurrentUser(pseudo);
-        mainWindow.show();
+        // Passage en fondu d'une fenêtre à l'autre.
+        Animations::fadeInWindow(&mainWindow);
         loginWindow.hide();
     });
 
@@ -36,7 +38,7 @@ int main(int argc, char *argv[])
         mainWindow.hide();
         loginWindow.reset();
         loginWindow.showInfo(QStringLiteral("Vous êtes déconnecté."));
-        loginWindow.show();
+        Animations::fadeInWindow(&loginWindow);
         client.disconnectFromServer();
     });
 
@@ -50,12 +52,12 @@ int main(int argc, char *argv[])
         loginWindow.reset();
         loginWindow.showError(QStringLiteral(
             "Connexion au serveur perdue. Vérifiez que le serveur est lancé, puis reconnectez-vous."));
-        loginWindow.show();
+        Animations::fadeInWindow(&loginWindow);
     });
 
     // Fermeture de l'application : on prévient le serveur proprement.
     QObject::connect(&app, &QApplication::aboutToQuit, &client, &NetworkClient::disconnectFromServer);
 
-    loginWindow.show();
+    Animations::fadeInWindow(&loginWindow);
     return app.exec();
 }

@@ -11,6 +11,7 @@
 #include <memory>
 
 #include "ChatServer.h"
+#include "ChatView.h"
 #include "ContactListWidget.h"
 #include "Database.h"
 #include "LoginWindow.h"
@@ -454,7 +455,10 @@ private slots:
         QVERIFY(contacts.wait(TimeoutMs));
 
         alice.contacts()->select("bob");
+        auto *chat = alice.window->findChild<ChatView *>();
+        QVERIFY(chat->isLoading()); // historique demandé, pas encore reçu
         QTRY_COMPARE_WITH_TIMEOUT(bubbles(alice).size(), 1, TimeoutMs);
+        QVERIFY(!chat->isLoading());
         QCOMPARE(bubbles(alice).first()->text(), QStringLiteral("Message à retrouver"));
         QVERIFY(bubbles(alice).first()->isOutgoing());
     }

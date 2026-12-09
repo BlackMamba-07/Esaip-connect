@@ -2,6 +2,8 @@
 add_library(esaip_client_core STATIC
     NetworkClient.h NetworkClient.cpp
     AppIcon.h AppIcon.cpp
+    Animations.h Animations.cpp
+    Spinner.h Spinner.cpp
     LoginWindow.h LoginWindow.cpp
     MainWindow.h MainWindow.cpp
     ContactListWidget.h ContactListWidget.cpp
