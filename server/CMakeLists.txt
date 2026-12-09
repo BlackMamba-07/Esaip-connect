@@ -16,3 +16,4 @@ qt_add_executable(esaip-server
     main.cpp
 )
 target_link_libraries(esaip-server PRIVATE esaip_server_core)
+esaip_windows_resources(esaip-server "ESAIP Connect - serveur")

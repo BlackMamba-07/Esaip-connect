@@ -43,6 +43,7 @@ int main(int argc, char *argv[])
     SetConsoleCtrlHandler(onConsoleClose, TRUE);
 #endif
     QCoreApplication::setApplicationName(Protocol::applicationName() + QStringLiteral(" Server"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(ESAIP_VERSION));
 
     // Journal horodaté dans la console (jamais de mot de passe dedans).
     qSetMessagePattern(QStringLiteral("[%{time yyyy-MM-dd hh:mm:ss}] %{message}"));
@@ -50,6 +51,7 @@ int main(int argc, char *argv[])
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Serveur de messagerie ESAIP Connect"));
     parser.addHelpOption();
+    parser.addVersionOption(); // --version
     const QCommandLineOption portOption(
         {QStringLiteral("p"), QStringLiteral("port")},
         QStringLiteral("Port d'écoute (défaut : %1).").arg(Protocol::DefaultPort),
@@ -82,7 +84,8 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    qInfo().noquote() << Protocol::applicationName() << "- serveur à l'écoute sur le port" << port;
+    qInfo().noquote() << Protocol::applicationName() << ESAIP_VERSION
+                      << "- serveur à l'écoute sur le port" << port;
     qInfo().noquote() << "Base :" << QDir::toNativeSeparators(parser.value(dbOption));
     qInfo().noquote() << "Ctrl+C pour arrêter.";
     const int code = app.exec();

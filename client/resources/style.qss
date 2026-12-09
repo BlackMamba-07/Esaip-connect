@@ -82,6 +82,11 @@ QPushButton#registerButton:disabled {
     background-color: transparent;
 }
 
+#brandName {
+    font-size: 12pt;
+    font-weight: bold;
+}
+
 #appTitle {
     font-size: 22pt;
     font-weight: bold;

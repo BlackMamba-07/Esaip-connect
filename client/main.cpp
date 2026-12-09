@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QFile>
 
+#include "AppIcon.h"
 #include "LoginWindow.h"
 #include "MainWindow.h"
 #include "NetworkClient.h"
@@ -10,6 +11,9 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QApplication::setApplicationName(Protocol::applicationName());
+    QApplication::setApplicationVersion(QStringLiteral(ESAIP_VERSION));
+    // Icône de toutes les fenêtres (barre de titre, barre des tâches, Alt+Tab).
+    QApplication::setWindowIcon(AppIcon::icon());
 
     // Tout le style visuel est centralisé dans style.qss (ressource Qt).
     QFile styleFile(QStringLiteral(":/style.qss"));

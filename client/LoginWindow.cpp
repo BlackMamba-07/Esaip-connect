@@ -9,6 +9,7 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
+#include "AppIcon.h"
 #include "NetworkClient.h"
 #include "Protocol.h"
 #include "Validation.h"
@@ -65,10 +66,14 @@ LoginWindow::LoginWindow(NetworkClient *client, QWidget *parent)
     m_messageLabel->setMinimumHeight(2 * m_messageLabel->fontMetrics().lineSpacing() + 4);
     m_messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
+    auto *logo = new QLabel;
+    logo->setObjectName("appLogo");
+    logo->setPixmap(AppIcon::logo(52));
     auto *title = new QLabel(applicationName());
     title->setObjectName("appTitle");
     title->setAlignment(Qt::AlignCenter);
-    auto *subtitle = new QLabel(QStringLiteral("Messagerie instantanée"));
+    auto *subtitle = new QLabel(QStringLiteral("Messagerie instantanée · version %1")
+                                    .arg(QStringLiteral(ESAIP_VERSION)));
     subtitle->setObjectName("appSubtitle");
     subtitle->setAlignment(Qt::AlignCenter);
 
@@ -89,7 +94,14 @@ LoginWindow::LoginWindow(NetworkClient *client, QWidget *parent)
     auto *cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(32, 28, 32, 28);
     cardLayout->setSpacing(8);
-    cardLayout->addWidget(title);
+    // Logo à gauche du nom, comme le logo horizontal de l'application.
+    auto *brandRow = new QHBoxLayout;
+    brandRow->setSpacing(14);
+    brandRow->addStretch();
+    brandRow->addWidget(logo);
+    brandRow->addWidget(title);
+    brandRow->addStretch();
+    cardLayout->addLayout(brandRow);
     cardLayout->addWidget(subtitle);
     cardLayout->addSpacing(16);
     cardLayout->addLayout(serverRow);

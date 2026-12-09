@@ -1,6 +1,7 @@
 # Le cœur du client est une bibliothèque, pour que les tests puissent l'utiliser.
 add_library(esaip_client_core STATIC
     NetworkClient.h NetworkClient.cpp
+    AppIcon.h AppIcon.cpp
     LoginWindow.h LoginWindow.cpp
     MainWindow.h MainWindow.cpp
     ContactListWidget.h ContactListWidget.cpp
@@ -22,3 +23,4 @@ qt_add_executable(esaip-client
 set_target_properties(esaip-client PROPERTIES WIN32_EXECUTABLE ON)
 
 target_link_libraries(esaip-client PRIVATE esaip_client_core)
+esaip_windows_resources(esaip-client "ESAIP Connect - messagerie instantanée")

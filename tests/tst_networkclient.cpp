@@ -147,7 +147,9 @@ private slots:
         QSignalSpy disconnected(&client, &NetworkClient::disconnected);
         client.connectToServer("127.0.0.1", fake.serverPort());
         QVERIFY(connected.wait(TimeoutMs));
-        QVERIFY(fake.waitForNewConnection(TimeoutMs)); // bloquant sans risque : rien à servir
+        // La connexion a pu être acceptée pendant connected.wait() : on attend
+        // qu'elle soit en file, sans exiger une nouvelle arrivée.
+        QTRY_VERIFY_WITH_TIMEOUT(fake.hasPendingConnections(), TimeoutMs);
         QTcpSocket *peer = fake.nextPendingConnection();
 
         peer->write("pas du json\n[1,2]\n{}\n{\"type\":42}\n");

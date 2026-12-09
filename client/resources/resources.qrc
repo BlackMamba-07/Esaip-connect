@@ -2,5 +2,12 @@
 <RCC version="1.0">
     <qresource prefix="/">
         <file>style.qss</file>
+        <file>icons/app-16.png</file>
+        <file>icons/app-24.png</file>
+        <file>icons/app-32.png</file>
+        <file>icons/app-48.png</file>
+        <file>icons/app-64.png</file>
+        <file>icons/app-128.png</file>
+        <file>icons/app-256.png</file>
     </qresource>
 </RCC>

@@ -1,6 +1,6 @@
 # ESAIP Connect
 
-Messagerie instantanée client/serveur en C++17 / Qt 6 (projet d'école ESAIP).
+Messagerie instantanée client/serveur en C++17 / Qt 6 (projet d'école ESAIP), version 1.0.0.
 
 - `esaip-server` : serveur console (TCP, port 5050 par défaut, base SQLite).
 - `esaip-client` : application graphique (Qt Widgets).
@@ -45,6 +45,7 @@ Options du serveur (`.\build\esaip-server.exe --help`) :
 |---|---|---|
 | `-p`, `--port` | port d'écoute | 5050 |
 | `-d`, `--db` | fichier SQLite | `esaip.db` à côté de l'exécutable |
+| `-v`, `--version` | affiche la version | |
 
 Le serveur affiche son journal (connexions, comptes créés) dans la console ;
 Ctrl+C l'arrête proprement. Lancé depuis Git Bash, définir d'abord
@@ -90,6 +91,8 @@ Extension F9 (TLS) non réalisée.
 | `common/` | Bibliothèque statique partagée : protocole, découpage des lignes, validation |
 | `server/` | Serveur TCP, base SQLite, authentification, contacts, salons |
 | `client/` | Interface graphique et client réseau |
+| `client/resources/logo/` | Logo de l'application : icône Windows `.ico`, versions SVG |
+| `cmake/` | Modèle de ressource Windows (icône et informations de version des `.exe`) |
 | `tests/` | Tests unitaires et d'intégration (Qt Test) |
 | `docs/` | Spécification UML, guide d'installation, fiche de démonstration |
 | `deploy.ps1` | Script de livraison (compilation Release + windeployqt → `dist/`) |
@@ -105,3 +108,4 @@ Extension F9 (TLS) non réalisée.
 - [x] Phase 6 : salons
 - [x] Phase 7 : robustesse, style final, livraison
 - [x] Extension F8 : historique des messages privés
+- [x] Identité visuelle : logo dans l'interface, icône et version des exécutables

@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "AppIcon.h"
 #include "Avatar.h"
 #include "ChatView.h"
 #include "CommandParser.h"
@@ -119,9 +120,22 @@ QWidget *MainWindow::createSidebar()
     profileLayout->addWidget(m_profileName, 1);
     profileLayout->addWidget(logoutButton);
 
+    // En-tête de marque : logo et nom de l'application.
+    auto *brandLogo = new QLabel;
+    brandLogo->setObjectName("brandLogo");
+    brandLogo->setPixmap(AppIcon::logo(28));
+    auto *brandName = new QLabel(applicationName());
+    brandName->setObjectName("brandName");
+    auto *brand = new QHBoxLayout;
+    brand->setSpacing(8);
+    brand->addWidget(brandLogo);
+    brand->addWidget(brandName, 1);
+
     auto *top = new QVBoxLayout;
     top->setContentsMargins(12, 12, 12, 0);
     top->setSpacing(6);
+    top->addLayout(brand);
+    top->addSpacing(4);
     top->addWidget(m_searchEdit);
     top->addWidget(m_searchResults);
     top->addWidget(m_addButton);
